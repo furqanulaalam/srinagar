@@ -1,0 +1,10 @@
+// Cloudflare deploy: the site is plain static files, served straight from the build output.
+// With this file present, `wrangler deploy` uploads dist/ as-is instead of trying to set the project up itself.
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "srinagar",
+  "compatibility_date": "2026-11-27",
+  "assets": {
+    "directory": "./dist"
+  }
+}
