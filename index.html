@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Srinagar · Live</title>
+    <meta name="description" content="A real-time 3D simulation of Srinagar, Kashmir — live weather, true sun, moon and stars." />
+    <meta name="theme-color" content="#1c140f" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Srinagar · Live" />
+    <meta property="og:description" content="A real-time 3D simulation of Srinagar, Kashmir — live weather, true sun, moon and stars." />
+    <meta name="twitter:card" content="summary" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍁</text></svg>" />
+  </head>
+  <body>
+    <noscript><p style="position: fixed; inset: 0; z-index: 1000; font: 16px/1.5 system-ui, sans-serif; color: #f3e6d0; background: #1c140f; margin: 0; padding: 2rem">Srinagar · Live is a 3D simulation that needs JavaScript and WebGL 2. Please turn JavaScript on to see it.</p></noscript>
+    <canvas id="scene"></canvas>
+    <div id="ui"></div>
+    <!-- Loading screen: one inline SVG (no requests, painted once). Everything that moves is a plain HTML layer
+         animated with transform/opacity only, so it runs on the compositor while the main thread builds the city.
+         Progress (driven from main.js) winds the Ghanta Ghar clock from 5 to 6, rows the shikara across the Dal and warms the kangri. -->
+    <div id="loader">
+      <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+        <symbol id="chinar" viewBox="0 0 24 24">
+          <path d="M12 23.5 12.4 18.2C13.6 19 15.2 19.9 17.4 20.3 16.9 19.2 16.7 18.2 16.9 17.2 19 17 21 16.3 23 15.2 21.4 14.4 20 13.4 19.1 12.3 20.6 10.7 21.6 8.6 22 6 20.2 6.5 18.4 7.3 16.9 8.3 16.9 6.6 16.3 4.9 15.2 3.5 14.6 4.9 13.9 6.1 13.1 7.1 13 5 12.6 3 12 .8 11.4 3 11 5 10.9 7.1 10.1 6.1 9.4 4.9 8.8 3.5 7.7 4.9 7.1 6.6 7.1 8.3 5.6 7.3 3.8 6.5 2 6 2.4 8.6 3.4 10.7 4.9 12.3 4 13.4 2.6 14.4 1 15.2 3 16.3 5 17 7.1 17.2 7.3 18.2 7.1 19.2 6.6 20.3 8.8 19.9 10.4 19 11.6 18.2L11.4 23.5Z" />
+        </symbol>
+      </svg>
+
+      <div class="ld-leaves" aria-hidden="true">
+        <i style="--x: 8%; --s: 18px; --d: 13s; --t: -2s; --c: #c8472a"><svg><use href="#chinar" /></svg></i>
+        <i style="--x: 24%; --s: 13px; --d: 17s; --t: -9s; --c: #b8862e"><svg><use href="#chinar" /></svg></i>
+        <i style="--x: 71%; --s: 20px; --d: 15s; --t: -5s; --c: #d9772e"><svg><use href="#chinar" /></svg></i>
+        <i style="--x: 86%; --s: 14px; --d: 19s; --t: -13s; --c: #c8472a"><svg><use href="#chinar" /></svg></i>
+        <i style="--x: 54%; --s: 11px; --d: 21s; --t: -16s; --c: #9c3b25"><svg><use href="#chinar" /></svg></i>
+        <i style="--x: 38%; --s: 16px; --d: 14s; --t: -11s; --c: #e0902e"><svg><use href="#chinar" /></svg></i>
+        <i style="--x: 95%; --s: 12px; --d: 16s; --t: -3s; --c: #b8862e"><svg><use href="#chinar" /></svg></i>
+        <i style="--x: 2%; --s: 15px; --d: 18s; --t: -7s; --c: #d9772e"><svg><use href="#chinar" /></svg></i>
+      </div>
+
+      <div class="loader-inner">
+        <div class="ld-scene" aria-hidden="true">
+          <svg class="ld-art" viewBox="0 0 640 400">
+            <defs>
+              <clipPath id="ld-frame"><rect x="70" y="40" width="500" height="360" rx="14" /></clipPath>
+              <linearGradient id="ld-sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#cf7f52" /><stop offset=".42" stop-color="#eaa766" /><stop offset=".64" stop-color="#f6d398" /><stop offset=".8" stop-color="#f9e3b6" />
+              </linearGradient>
+              <radialGradient id="ld-halo"><stop offset="0" stop-color="#fff4d2" stop-opacity=".75" /><stop offset=".4" stop-color="#ffe7b0" stop-opacity=".3" /><stop offset="1" stop-color="#ffe7b0" stop-opacity="0" /></radialGradient>
+              <linearGradient id="ld-lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c78c5f" /><stop offset=".35" stop-color="#9a5f43" /><stop offset="1" stop-color="#4d2c20" /></linearGradient>
+              <linearGradient id="ld-mist" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#fde6b8" stop-opacity="0" /><stop offset=".55" stop-color="#fde6b8" stop-opacity=".32" /><stop offset="1" stop-color="#fde6b8" stop-opacity="0" />
+              </linearGradient>
+              <symbol id="ld-crocus" viewBox="-12 -30 24 40">
+                <path d="M-5 10Q-7-5-10-13M5 10Q7-4 11-11M1 10Q2-2 4-9" fill="none" stroke="#5d7a3c" stroke-width="1.2" />
+                <path d="M0 10V-6" stroke="#8aa35a" stroke-width="1.4" />
+                <path d="M0-6C-7-9-8-20-3-25 0-21 0-14 0-6ZM0-6C7-9 8-20 3-25 0-21 0-14 0-6Z" fill="#74509f" />
+                <path d="M0-5C-4.5-8-5-19 0-26 5-19 4.5-8 0-5Z" fill="#9a77cc" /><path d="M0-8V-22" stroke="#6a4699" stroke-width=".5" />
+                <path d="M0-14-3-27M0-14V-29M0-14 3-27" fill="none" stroke="#d8321c" stroke-width="1.1" stroke-linecap="round" />
+              </symbol>
+            </defs>
+
+            <!-- the frame: a plain painted panel with a hairline gold edge, like a view through a window -->
+            <rect x="64" y="34" width="512" height="372" rx="19" fill="none" stroke="#e8c77a" stroke-opacity=".35" stroke-width=".8" />
+
+            <!-- harud: a golden autumn afternoon over the city -->
+            <g clip-path="url(#ld-frame)">
+              <rect width="640" height="400" fill="url(#ld-sky)" />
+              <circle cx="205" cy="152" r="150" fill="url(#ld-halo)" />
+              <circle cx="205" cy="152" r="42" fill="#fff6de" />
+
+              <!-- Pir Panjal in the haze, its first snow -->
+              <path d="M70 256 110 238 136 245 170 222 200 236 232 226 262 240 300 218 332 233 360 224 398 241 430 228 470 246 510 230 545 242 570 236V342H70Z" fill="#d9a184" />
+              <path d="M158 230 170 222 182 231 176 230 170 234 164 230ZM288 226 300 218 311 226 305 225 300 229 294 226ZM350 230 360 224 370 231 364 230 359 233ZM420 233 430 228 440 234 434 233ZM500 236 510 230 521 237 514 236 509 239Z" fill="#fff3e4" fill-opacity=".85" />
+
+              <!-- Zabarwan and Hari Parbat with its fort -->
+              <path d="M300 342V262C340 250 370 236 400 232 430 228 450 236 470 226 500 212 530 214 570 222V342Z" fill="#b8775b" />
+              <path d="M420 330C454 304 478 264 506 254 526 247 544 250 560 262 566 268 570 274 570 278V342Z" fill="#8d5541" />
+              <g fill="#8d5541">
+                <path d="M500 255V240H505V237H509V240H514V237H518V240H523V237H527V240H532V237H536V240H541V255Z" />
+                <path d="M495 255V234H507V255ZM537 255V234H549V255Z" />
+                <path d="M495 234Q501 225 507 234ZM537 234Q543 225 549 234Z" />
+              </g>
+
+              <!-- Dachigam crag and the hangul on it, against the low sun -->
+              <path d="M70 342V232C95 226 120 216 150 210L174 205H250L264 214C290 232 312 250 334 264V342Z" fill="#6e3d29" />
+              <path d="M150 210 174 205H250L264 214" fill="none" stroke="#c98652" stroke-opacity=".6" stroke-width="1.2" />
+              <g transform="translate(176 205)">
+                <path fill="#2e150c" d="M15-20 14-12 12-3 10 0H15.5L17-11 18.5-18H20.5L22.5-10 23-3 21.5 0H27L27.5-10 27-19 34-18 44-19 47-17 48.5-9 46.5-2 45 0H50.5L52-8 54-14 56-15 59.5-8 59-2 57.5 0H63L63.5-9 65.5-17 66.5-24 67-31 65-36 67-35 66-38 62-41 50-42 34-43 27-45 22-50 17-58 14-64 13-68 16-74 10-70 7-71 0-68-7-63-9-61-8-58.5-4-57.5 1-57 4-53 3-50 6-49 5-46 8-45 7-42 10-40 9-36 13-32 14-26Z" />
+                <g fill="none" stroke="#2e150c" stroke-linecap="round">
+                  <path d="M12-69C18-80 21-92 28-100 31-104 36-107 41-108M16-78 10-86M21-90 17-98M31-102 34-112M37-106 44-105" stroke-width="2" stroke-opacity=".8" />
+                  <path d="M8-70C11-82 12-94 18-104 21-109 26-113 32-115" stroke-width="3.3" />
+                  <path d="M9-74C5-76 1-78-2-81M11-83C7-85 3-88 0-91M13-93 5-102M20-106 17-118M26-111 28-123M30-114 38-116" stroke-width="2.2" />
+                </g>
+              </g>
+
+              <!-- the old city: gabled houses, Khanqah-e-Moula's tiered roof, the Ghanta Ghar -->
+              <g fill="#4a261b">
+                <path d="M70 342V300L84 288 98 300V306L106 298 118 290 130 298V304L140 296 152 286 164 296V310L176 300 190 292 204 302V306L214 300 226 306V342Z" />
+                <path d="M276 342V312L286 304 298 312V300L310 290 322 300V308L332 300 346 308V342Z" />
+                <path d="M388 342V316L398 306 410 316V302L422 292 434 302V310L446 298 460 288 474 298V312L484 304 496 312V306L508 296 520 306V318L534 308 548 318V310L560 302 570 308V342Z" />
+                <path d="M236 342V308H226L238 296H243V288H236L248 278H250V272H246L255 262 264 272H260V278H262L274 288H267V296H272L284 308H274V342Z" />
+              </g>
+              <path d="M255 262V244" stroke="#4a261b" stroke-width="1.4" /><circle cx="255" cy="252" r="1.8" fill="#4a261b" /><circle cx="255" cy="247" r="1.3" fill="#4a261b" />
+              <path d="M84 288 70 300M118 290 106 298M152 286 140 296M190 292 176 300M310 290 298 300M422 292 410 302M460 288 446 298M508 296 496 306M238 296 226 308M248 278 236 288" fill="none" stroke="#c47a4a" stroke-opacity=".55" stroke-width="1.1" />
+              <g fill="#2c140c" fill-opacity=".7">
+                <rect x="244" y="316" width="3" height="5" /><rect x="253.5" y="316" width="3" height="5" /><rect x="263" y="316" width="3" height="5" />
+                <rect x="88" y="304" width="2.6" height="3.4" /><rect x="150" y="298" width="2.6" height="3.4" /><rect x="306" y="302" width="2.6" height="3.4" />
+                <rect x="418" y="306" width="2.6" height="3.4" /><rect x="456" y="300" width="2.6" height="3.4" /><rect x="510" y="310" width="2.6" height="3.4" />
+              </g>
+
+              <g fill="#56301f">
+                <rect x="350" y="322" width="40" height="20" /><rect x="353" y="316" width="34" height="6" /><rect x="357" y="160" width="26" height="156" />
+                <rect x="353" y="154" width="34" height="6" /><rect x="356" y="124" width="28" height="30" /><rect x="352" y="118" width="36" height="6" />
+              </g>
+              <path d="M358 162V314M354 125V153" stroke="#b9774c" stroke-opacity=".7" stroke-width="2" />
+              <path d="M366 162V314M379 162V314" stroke="#643828" stroke-width="1.2" />
+              <path d="M366 214V204A4 4 0 0 1 374 204V214ZM366 264V254A4 4 0 0 1 374 254V264Z" fill="#2c140c" fill-opacity=".75" />
+              <path d="M356 118C356 104 366 102 370 88 374 102 384 104 384 118Z" fill="#4f7060" />
+              <path d="M356 118C356 104 366 102 370 88 368 102 362 106 362 118Z" fill="#7fa08a" fill-opacity=".55" />
+              <path d="M370 88V75" stroke="#4f7060" stroke-width="1.3" /><circle cx="370" cy="81" r="1.8" fill="#4f7060" />
+              <circle cx="370" cy="139" r="10.5" fill="#fbf1d8" stroke="#e8c77a" stroke-width="1.2" />
+              <circle cx="370" cy="139" r="8.6" fill="none" stroke="#7a6545" stroke-width="1.6" stroke-dasharray=".7 3.803" transform="rotate(-1.2 370 139)" />
+              <path class="ld-hand ld-hour" d="M370 139V134" stroke="#2a2118" stroke-width="1.6" stroke-linecap="round" />
+              <path class="ld-hand ld-min" d="M370 139V131.5" stroke="#2a2118" stroke-width="1.1" stroke-linecap="round" />
+              <circle cx="370" cy="139" r="1" fill="#2a2118" />
+
+              <!-- chinars in full flame along the shore -->
+              <path d="M150 342V316L144 304M150 320 158 306M320 342V318M480 342V316L472 304M482 322 492 308" fill="none" stroke="#3a1c10" stroke-width="3" />
+              <g fill="#8e2f1c"><circle cx="126" cy="314" r="20" /><circle cx="150" cy="320" r="22" /><circle cx="176" cy="316" r="19" />
+                <circle cx="452" cy="320" r="20" /><circle cx="478" cy="324" r="22" /><circle cx="504" cy="318" r="20" /><circle cx="524" cy="324" r="14" /></g>
+              <g fill="#97461f"><circle cx="304" cy="322" r="15" /><circle cx="322" cy="324" r="16" /><circle cx="338" cy="320" r="13" /></g>
+              <g fill="#c8472a"><circle cx="132" cy="300" r="22" /><circle cx="156" cy="292" r="25" /><circle cx="178" cy="302" r="19" />
+                <circle cx="458" cy="304" r="21" /><circle cx="482" cy="294" r="26" /><circle cx="506" cy="302" r="21" /><circle cx="523" cy="312" r="14" /></g>
+              <g fill="#d9772e"><circle cx="308" cy="308" r="16" /><circle cx="324" cy="302" r="18" /><circle cx="338" cy="310" r="13" /></g>
+              <g fill="#ec7c3a"><circle cx="140" cy="290" r="12" /><circle cx="160" cy="281" r="13" /><circle cx="176" cy="292" r="9" />
+                <circle cx="466" cy="292" r="12" /><circle cx="486" cy="283" r="13" /><circle cx="506" cy="291" r="10" /></g>
+              <g fill="#f2a644"><circle cx="314" cy="297" r="9" /><circle cx="328" cy="292" r="9" /><circle cx="157" cy="275" r="6" /><circle cx="483" cy="277" r="6" /></g>
+
+              <g><use href="#chinar" x="114.9" y="282.5" width="9.3" height="9.3" fill="#d4552a" transform="rotate(-51 119.5 287.1)" /><use href="#chinar" x="107.1" y="298.9" width="10.2" height="10.2" fill="#c8472a" transform="rotate(-33 112.2 304.0)" /><use href="#chinar" x="109.2" y="300.6" width="7.8" height="7.8" fill="#a83a22" transform="rotate(10 113.2 304.5)" /><use href="#chinar" x="107.9" y="301.8" width="10.3" height="10.3" fill="#d4552a" transform="rotate(20 113.1 307.0)" /><use href="#chinar" x="146.6" y="303.4" width="8.4" height="8.4" fill="#c8472a" transform="rotate(-32 150.7 307.5)" /><use href="#chinar" x="132.1" y="278.4" width="8.5" height="8.5" fill="#c8472a" transform="rotate(9 136.4 282.7)" /><use href="#chinar" x="158.3" y="265.5" width="9.4" height="9.4" fill="#d4552a" transform="rotate(-47 163.0 270.2)" /><use href="#chinar" x="158.6" y="268.7" width="7.3" height="7.3" fill="#c8472a" transform="rotate(31 162.3 272.4)" /><use href="#chinar" x="158.1" y="265.3" width="8.7" height="8.7" fill="#a83a22" transform="rotate(8 162.4 269.7)" /><use href="#chinar" x="171.7" y="279.0" width="10.2" height="10.2" fill="#ec7c3a" transform="rotate(-14 176.9 284.1)" /><use href="#chinar" x="132.8" y="277.8" width="9.7" height="9.7" fill="#d4552a" transform="rotate(-50 137.7 282.6)" /><use href="#chinar" x="134.7" y="273.4" width="8.2" height="8.2" fill="#ec7c3a" transform="rotate(-3 138.8 277.5)" /><use href="#chinar" x="160.7" y="269.9" width="8.8" height="8.8" fill="#ec7c3a" transform="rotate(-39 165.1 274.3)" /><use href="#chinar" x="157.4" y="297.5" width="7.1" height="7.1" fill="#c8472a" transform="rotate(25 161.0 301.1)" /><use href="#chinar" x="188.9" y="289.9" width="10.1" height="10.1" fill="#ec7c3a" transform="rotate(-20 193.9 294.9)" /><use href="#chinar" x="186.7" y="285.9" width="9.0" height="9.0" fill="#c8472a" transform="rotate(-2 191.2 290.5)" /><use href="#chinar" x="192.7" y="296.0" width="8.7" height="8.7" fill="#c8472a" transform="rotate(25 197.1 300.3)" /><use href="#chinar" x="156.4" y="303.5" width="9.3" height="9.3" fill="#a83a22" transform="rotate(27 161.0 308.1)" /><use href="#chinar" x="107.2" y="299.0" width="9.3" height="9.3" fill="#a83a22" transform="rotate(-58 111.9 303.7)" /><use href="#chinar" x="110.7" y="294.7" width="8.7" height="8.7" fill="#ec7c3a" transform="rotate(-33 115.1 299.0)" /><use href="#chinar" x="105.0" y="310.6" width="8.4" height="8.4" fill="#a83a22" transform="rotate(51 109.2 314.8)" /><use href="#chinar" x="104.4" y="314.1" width="8.9" height="8.9" fill="#e0622d" transform="rotate(53 108.8 318.6)" /><use href="#chinar" x="141.4" y="306.5" width="8.0" height="8.0" fill="#ec7c3a" transform="rotate(-7 145.4 310.5)" /><use href="#chinar" x="134.6" y="297.9" width="7.8" height="7.8" fill="#e0622d" transform="rotate(-50 138.5 301.8)" /><use href="#chinar" x="154.7" y="311.6" width="7.0" height="7.0" fill="#d4552a" transform="rotate(46 158.2 315.1)" /><use href="#chinar" x="156.4" y="309.3" width="7.5" height="7.5" fill="#ec7c3a" transform="rotate(8 160.2 313.0)" /><use href="#chinar" x="179.8" y="297.8" width="7.4" height="7.4" fill="#d4552a" transform="rotate(49 183.5 301.6)" /><use href="#chinar" x="187.6" y="318.0" width="9.6" height="9.6" fill="#d4552a" transform="rotate(-2 192.4 322.8)" /><use href="#chinar" x="164.8" y="297.5" width="7.4" height="7.4" fill="#a83a22" transform="rotate(21 168.5 301.2)" /><use href="#chinar" x="292.1" y="308.4" width="7.7" height="7.7" fill="#d9772e" transform="rotate(-40 296.0 312.2)" /><use href="#chinar" x="296.4" y="294.8" width="7.0" height="7.0" fill="#d9772e" transform="rotate(-41 299.9 298.3)" /><use href="#chinar" x="318.1" y="310.0" width="7.2" height="7.2" fill="#c8602a" transform="rotate(-34 321.7 313.6)" /><use href="#chinar" x="290.5" y="303.4" width="8.2" height="8.2" fill="#c8602a" transform="rotate(-14 294.6 307.5)" /><use href="#chinar" x="287.1" y="303.9" width="10.5" height="10.5" fill="#c8602a" transform="rotate(-1 292.3 309.2)" /><use href="#chinar" x="319.3" y="283.9" width="7.4" height="7.4" fill="#e8902e" transform="rotate(-17 323.0 287.6)" /><use href="#chinar" x="318.0" y="280.6" width="8.8" height="8.8" fill="#e8902e" transform="rotate(-34 322.4 285.0)" /><use href="#chinar" x="304.1" y="298.0" width="7.1" height="7.1" fill="#e8902e" transform="rotate(7 307.6 301.5)" /><use href="#chinar" x="334.7" y="306.1" width="9.4" height="9.4" fill="#e8902e" transform="rotate(-27 339.4 310.8)" /><use href="#chinar" x="335.3" y="301.4" width="7.8" height="7.8" fill="#e8902e" transform="rotate(9 339.2 305.3)" /><use href="#chinar" x="339.9" y="295.1" width="9.8" height="9.8" fill="#f2a644" transform="rotate(37 344.8 300.0)" /><use href="#chinar" x="345.5" y="302.2" width="9.6" height="9.6" fill="#f2a644" transform="rotate(-31 350.3 307.0)" /><use href="#chinar" x="335.3" y="295.2" width="7.1" height="7.1" fill="#e8902e" transform="rotate(-57 338.9 298.8)" /><use href="#chinar" x="332.1" y="294.8" width="9.1" height="9.1" fill="#c8602a" transform="rotate(-16 336.7 299.3)" /><use href="#chinar" x="473.4" y="295.4" width="8.2" height="8.2" fill="#c8472a" transform="rotate(-14 477.5 299.5)" /><use href="#chinar" x="437.7" y="294.1" width="7.7" height="7.7" fill="#a83a22" transform="rotate(-34 441.5 298.0)" /><use href="#chinar" x="463.8" y="281.1" width="9.9" height="9.9" fill="#ec7c3a" transform="rotate(1 468.8 286.1)" /><use href="#chinar" x="469.6" y="295.0" width="9.3" height="9.3" fill="#a83a22" transform="rotate(56 474.2 299.6)" /><use href="#chinar" x="472.7" y="293.0" width="8.7" height="8.7" fill="#a83a22" transform="rotate(-38 477.0 297.3)" /><use href="#chinar" x="470.3" y="293.6" width="9.8" height="9.8" fill="#a83a22" transform="rotate(32 475.2 298.5)" /><use href="#chinar" x="474.4" y="265.8" width="7.3" height="7.3" fill="#e0622d" transform="rotate(-40 478.0 269.4)" /><use href="#chinar" x="494.6" y="300.7" width="9.1" height="9.1" fill="#e0622d" transform="rotate(-1 499.1 305.2)" /><use href="#chinar" x="488.9" y="268.5" width="8.7" height="8.7" fill="#ec7c3a" transform="rotate(59 493.2 272.8)" /><use href="#chinar" x="454.8" y="288.8" width="7.1" height="7.1" fill="#c8472a" transform="rotate(42 458.4 292.4)" /><use href="#chinar" x="480.8" y="263.8" width="8.5" height="8.5" fill="#e0622d" transform="rotate(51 485.0 268.1)" /><use href="#chinar" x="499.4" y="286.9" width="7.9" height="7.9" fill="#d4552a" transform="rotate(-23 503.4 290.8)" /><use href="#chinar" x="456.4" y="279.9" width="7.9" height="7.9" fill="#e0622d" transform="rotate(-7 460.3 283.8)" /><use href="#chinar" x="453.5" y="297.4" width="10.1" height="10.1" fill="#d4552a" transform="rotate(24 458.6 302.4)" /><use href="#chinar" x="519.7" y="293.4" width="9.9" height="9.9" fill="#d4552a" transform="rotate(52 524.6 298.3)" /><use href="#chinar" x="484.5" y="298.3" width="8.8" height="8.8" fill="#a83a22" transform="rotate(51 488.9 302.7)" /><use href="#chinar" x="519.3" y="290.2" width="9.7" height="9.7" fill="#e0622d" transform="rotate(-41 524.2 295.1)" /><use href="#chinar" x="482.8" y="298.2" width="7.4" height="7.4" fill="#ec7c3a" transform="rotate(-53 486.5 301.9)" /><use href="#chinar" x="515.3" y="284.3" width="8.7" height="8.7" fill="#c8472a" transform="rotate(39 519.6 288.7)" /><use href="#chinar" x="518.7" y="299.9" width="7.7" height="7.7" fill="#c8472a" transform="rotate(-55 522.6 303.7)" /><use href="#chinar" x="518.6" y="294.4" width="9.7" height="9.7" fill="#c8472a" transform="rotate(56 523.4 299.2)" /><use href="#chinar" x="515.4" y="295.0" width="8.8" height="8.8" fill="#e0622d" transform="rotate(5 519.8 299.4)" /><use href="#chinar" x="527.8" y="299.3" width="8.9" height="8.9" fill="#d4552a" transform="rotate(1 532.3 303.7)" /><use href="#chinar" x="530.4" y="311.6" width="10.1" height="10.1" fill="#ec7c3a" transform="rotate(60 535.4 316.6)" /><use href="#chinar" x="467.3" y="321.5" width="7.7" height="7.7" fill="#e0622d" transform="rotate(-3 471.1 325.4)" /><use href="#chinar" x="441.7" y="299.6" width="8.1" height="8.1" fill="#e0622d" transform="rotate(25 445.8 303.7)" /><use href="#chinar" x="442.9" y="300.2" width="8.1" height="8.1" fill="#e0622d" transform="rotate(-45 446.9 304.2)" /><use href="#chinar" x="465.4" y="322.2" width="8.3" height="8.3" fill="#e0622d" transform="rotate(-28 469.6 326.4)" /><use href="#chinar" x="461.7" y="322.4" width="10.3" height="10.3" fill="#a83a22" transform="rotate(-10 466.9 327.5)" /><use href="#chinar" x="429.4" y="314.2" width="7.8" height="7.8" fill="#a83a22" transform="rotate(30 433.3 318.1)" /><use href="#chinar" x="530.0" y="326.5" width="8.5" height="8.5" fill="#ec7c3a" transform="rotate(-15 534.2 330.8)" /><use href="#chinar" x="508.0" y="322.4" width="8.2" height="8.2" fill="#a83a22" transform="rotate(-2 512.1 326.5)" /><use href="#chinar" x="529.1" y="311.9" width="8.8" height="8.8" fill="#d4552a" transform="rotate(-23 533.5 316.3)" /><use href="#chinar" x="529.1" y="323.7" width="10.2" height="10.2" fill="#c8472a" transform="rotate(-31 534.2 328.8)" /></g>
+
+              <!-- the Dal, with fallen leaves drifting on it -->
+              <rect y="341" width="640" height="59" fill="url(#ld-lake)" />
+              <rect y="300" width="640" height="54" fill="url(#ld-mist)" />
+              <g stroke-linecap="round">
+                <path d="M188 348H222M194 354H216M182 361H228M196 368H214M190 377H220M200 386H210" stroke="#fff3cf" stroke-opacity=".55" stroke-width="1.5" />
+                <path d="M120 350H140M300 351H316M460 349H486M420 354H432" stroke="#e06a34" stroke-opacity=".4" stroke-width="1.4" />
+                <path d="M96 382H130M250 392H290M420 386H470M300 378H330M510 393H548" stroke="#fff0d8" stroke-opacity=".16" stroke-width="1" />
+              </g>
+              <g>
+                <use href="#chinar" x="132" y="383" width="7" height="7" fill="#c8472a" transform="rotate(20 135 386)" />
+                <use href="#chinar" x="262" y="373" width="6" height="6" fill="#e07a2e" transform="rotate(-40 265 376)" />
+                <use href="#chinar" x="336" y="390" width="7" height="7" fill="#b03a22" transform="rotate(70 339 393)" />
+                <use href="#chinar" x="438" y="378" width="6" height="6" fill="#d9772e" transform="rotate(-15 441 381)" />
+                <use href="#chinar" x="508" y="388" width="7" height="7" fill="#c8472a" transform="rotate(35 511 391)" />
+              </g>
+              <!-- the jetty the shikara is rowing to: the end of the progress bar -->
+              <path d="M548 366V345M562 368V378M540 368V379" stroke="#3a2216" stroke-width="2" />
+              <path d="M534 365H574V369H534Z" fill="#5c3a26" /><path d="M534 365H574" stroke="#f1c98a" stroke-opacity=".6" stroke-width=".6" />
+              <path d="M545.5 345H550.5L549.5 340H546.5Z" fill="#3a2216" /><rect x="546.3" y="345" width="3.4" height="4" fill="#d8b47a" />
+            </g>
+
+            <!-- Pampore saffron in bloom, spilling over the frame opposite the kangri -->
+            <use href="#ld-crocus" x="571" y="366" width="22" height="37" />
+            <use href="#ld-crocus" x="589" y="357" width="26" height="44" />
+            <use href="#ld-crocus" x="611" y="371" width="20" height="33" />
+            <use href="#ld-crocus" x="599" y="378" width="17" height="28" />
+          </svg>
+
+          <!-- the shikara rows across the Dal as the city loads; its wake is the progress bar -->
+          <div class="ld-route"></div>
+          <div class="ld-wake"></div>
+          <div class="ld-track">
+            <div class="ld-shikara">
+              <svg viewBox="0 0 100 40">
+                <path d="M30 29H72" stroke="#e8c77a" stroke-opacity=".25" stroke-width="6" />
+                <path d="M33 15V28M69 15V28" stroke="#3a2a1d" stroke-width="1.2" />
+                <rect x="37" y="23" width="30" height="5" rx="1" fill="#7a2b20" />
+                <path d="M31 13 36 9H66L71 13Z" fill="#c8472a" />
+                <path d="M31 13H71V16Q69 19 67 16 65 19 63 16 61 19 59 16 57 19 55 16 53 19 51 16 49 19 47 16 45 19 43 16 41 19 39 16 37 19 35 16 33 19 31 16Z" fill="#e8c77a" />
+                <path d="M1 19C8 27 16 31 26 32H76C88 32 95 25 99 12L97 13C93 23 86 28 76 28H26C17 28 9 25 1 19Z" fill="#2b1c13" />
+                <path d="M3 20.5C10 26.6 18 29.6 26 29.6H76C86 29.6 93 24 97.4 14" fill="none" stroke="#e8c77a" stroke-opacity=".55" stroke-width=".7" />
+                <path d="M12 27C12 21 13 17 15.5 16.5 18 17 19 21 19 27Z" fill="#3c4a5c" />
+                <circle cx="15.6" cy="14.3" r="2.3" fill="#d6b48c" /><path d="M13.3 13.6Q15.6 10.6 17.9 13.6Z" fill="#e9e1d0" />
+                <path d="M21 13 8 33" stroke="#5a3d26" stroke-width="1" />
+                <path d="M8 33C5.5 31 4 33.6 5.4 35.6L7 38 8.6 35.6C10 33.6 8.5 31 8 33Z" fill="#5a3d26" transform="rotate(32 7.5 34.5)" />
+              </svg>
+            </div>
+          </div>
+
+          <!-- a kangri on the ghat, warming up as the city loads -->
+          <div class="ld-kangri">
+            <div class="ld-smoke"><b></b><b></b><b></b></div>
+            <svg viewBox="0 0 80 104">
+              <defs>
+                <pattern id="ld-weave" width="6" height="4" patternUnits="userSpaceOnUse"><path d="M0 4 3 1 6 4" fill="none" stroke="#5f4428" stroke-width="1" /></pattern>
+                <radialGradient id="ld-coal"><stop offset="0" stop-color="#ffd27a" /><stop offset=".5" stop-color="#e85a22" /><stop offset="1" stop-color="#3a160c" /></radialGradient>
+              </defs>
+              <path d="M12 50C7 22 26 7 40 7 54 7 73 22 68 50" fill="none" stroke="#a5814f" stroke-width="3.2" />
+              <path d="M17 50C14 26 29 13 40 13 51 13 66 26 63 50" fill="none" stroke="#7d5f39" stroke-width="2.2" />
+              <path d="M37 6H43V14H37Z" fill="#6b4f30" />
+              <path d="M8 50H72C72 64 62 76 49 80L52 94H28L31 80C18 76 8 64 8 50Z" fill="#9a7647" />
+              <path d="M8 50H72C72 64 62 76 49 80L52 94H28L31 80C18 76 8 64 8 50Z" fill="url(#ld-weave)" />
+              <g fill="#c8472a"><path d="M18 60 20.5 57.5 23 60 20.5 62.5ZM38 61 40.5 58.5 43 61 40.5 63.5ZM58 60 60.5 57.5 63 60 60.5 62.5Z" /></g>
+              <g fill="#3f7f6e"><path d="M28 61 30.5 58.5 33 61 30.5 63.5ZM48 61 50.5 58.5 53 61 50.5 63.5Z" /></g>
+              <path d="M11 56Q40 66 69 56" fill="none" stroke="#e8c77a" stroke-opacity=".5" stroke-width=".8" />
+              <ellipse cx="40" cy="94" rx="14" ry="3" fill="#7a5a35" />
+              <ellipse cx="40" cy="50" rx="32" ry="6.5" fill="#7d5c37" stroke="#b38d5a" stroke-width=".8" />
+              <ellipse cx="40" cy="49.6" rx="26" ry="4.6" fill="#2b1712" />
+              <ellipse cx="40" cy="49.2" rx="21" ry="3.4" fill="url(#ld-coal)" />
+              <circle cx="32" cy="48.6" r="1.6" fill="#ffcc66" /><circle cx="45" cy="49.8" r="1.3" fill="#ff8a3d" /><circle cx="50" cy="48.6" r="1.1" fill="#ffd27a" /><circle cx="37" cy="50.2" r="1" fill="#6b6058" />
+              <path d="M64 30Q71 44 71 58" fill="none" stroke="#c9b48a" stroke-width="1" stroke-dasharray="1.4 1.2" />
+              <path d="M71 58V66" stroke="#c9b48a" stroke-width="1.1" /><ellipse cx="71" cy="69" rx="1.9" ry="3.2" fill="#c9b48a" />
+            </svg>
+            <div class="ld-glow"><div></div></div>
+          </div>
+        </div>
+
+        <p class="loader-script"><span class="ls-hi" lang="hi">श्रीनगर</span><i aria-hidden="true"></i><span class="ls-ur" lang="ur" dir="rtl">سرینگر</span></p>
+        <h1>Srinagar</h1>
+        <p class="loader-sub">City of the Jhelum, the Dal and the chinar</p>
+        <p class="loader-status"><span class="loader-msg">Waking the valley…</span><b class="loader-pct">0%</b></p>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,30 @@
+{
+ "origin": {
+  "lat": 34.095,
+  "lon": 74.835
+ },
+ "encoding": "uint16 LE, decimetres, row 0 = north, col 0 = west",
+ "near": {
+  "half": 16000,
+  "size": 1024,
+  "min": 1543.3,
+  "max": 4027.6,
+  "file": "height_near.bin"
+ },
+ "far": {
+  "half": 90000,
+  "size": 512,
+  "min": 495.4,
+  "max": 5830.5,
+  "file": "height_far.bin"
+ },
+ "mask": {
+  "size": 2048,
+  "half": 16015.64027370479,
+  "files": [
+   "landmask.png",
+   "landmask2.png"
+  ]
+ },
+ "attribution": "Elevation: Mapzen Terrarium / AWS Open Data (SRTM, et al.). Map data © OpenStreetMap contributors (ODbL)."
+}
