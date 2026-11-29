@@ -192,6 +192,13 @@ input[type='datetime-local'], select { width: 100%; background: rgba(0, 0, 0, 0.
 .game .goal .arrow { display: inline-block; transition: transform 0.15s; color: var(--gold); }
 .game .countdown { color: var(--gold); font-size: 26px; }
 .game .vario .up { color: #8fdc8a; } .game .vario .down { color: #f09a86; }
+.game .boost { all: unset; cursor: pointer; border-radius: 8px; padding: 2px 6px; margin: -2px -6px; transition: background 0.15s; }
+.game .boost:hover { background: rgba(255, 255, 255, 0.07); }
+.game .boost:focus-visible { outline: 1px solid var(--gold); }
+.game .boost.on .big { color: var(--gold); }
+.game .boost kbd { display: inline-block; min-width: 14px; margin-left: 3px; padding: 0 3px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; font: 9.5px var(--sans); letter-spacing: 0; color: var(--text); text-align: center; background: rgba(255, 255, 255, 0.06); vertical-align: 1px; }
+.game .boost:hover kbd { border-color: var(--gold); }
+@media (pointer: coarse) { .game .boost kbd { display: none; } }
 .game-btns { position: absolute; bottom: 90px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; }
 .game-btns .btn { font-size: 14px; padding: 8px 14px; }
 .game-btns kbd { font: 11px var(--sans); opacity: 0.7; }

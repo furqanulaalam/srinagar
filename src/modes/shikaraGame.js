@@ -27,6 +27,7 @@ const PHOTO_SPOTS = [
 /** the hull outline in the boat's frame: [along the heading, to its left], metres */
 const HULL = [[4.1, 0], [3.3, 0.3], [3.3, -0.3], [2, 0.58], [2, -0.58], [0, 0.68], [0, -0.68], [-2, 0.58], [-2, -0.58], [-3.3, 0.3], [-3.3, -0.3], [-4.1, 0]];
 const HALF = 3.6; // the hull as a capsule: half its straight length, plus a radius of 0.7
+export const BOOST_MAX = 5; // speed boost: ×1 … ×5 how fast the boat covers the water
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const wrapPi = (a) => ((a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
@@ -66,6 +67,8 @@ export class ShikaraGame {
     this.vel = new THREE.Vector2(); // world-space velocity (x, z)
     this.yawRate = 0;
     this.lastBump = -9;
+    // speed boost (B): scales how far the boat travels, not its physics, so it rows, bumps and glances as ever
+    this.boost = 1; this.boostK = 1;
     this._n = new THREE.Vector2();
     this._c = {};
     this._kd = (e) => {
@@ -135,6 +138,7 @@ export class ShikaraGame {
       this.placeClear(this.pos, 18);
     }
     this.vel.set(0, 0); this.yawRate = 0;
+    this.boostK = 1; // a chosen boost carries over between visits, eased back in
     this.boat.visible = true;
     this.markers.visible = true;
     this.snapPhotoSpots();
@@ -142,7 +146,7 @@ export class ShikaraGame {
     if (!this.quest) this.newQuest();
     this.snapCamera();
     const ice = app.U.uIce.value;
-    app.ui?.toast(ice > 0.3 ? '🛶 ❄️ Ice on the Dal: heavy going today. W row · A/D steer · S back · E kahwa · T time trial' : '🛶 Your shikara awaits. W row · A/D steer · S back water · E kahwa · T time trial · find the lanterns!', 5000);
+    app.ui?.toast(ice > 0.3 ? '🛶 ❄️ Ice on the Dal: heavy going today. W row · A/D steer · S back · E kahwa · T time trial · B speed boost' : '🛶 Your shikara awaits. W row · A/D steer · S back water · E kahwa · T time trial · B speed boost · find the lanterns!', 5000);
   }
   exit() {
     window.removeEventListener('keydown', this._kd); window.removeEventListener('keyup', this._ku); window.removeEventListener('blur', this._blur);
@@ -207,11 +211,12 @@ export class ShikaraGame {
     return p;
   }
 
-  /** advance the boat one substep, resolving contacts; returns the impact speed (0 if none) */
-  stepBoat(dt) {
+  /** advance the boat one substep, resolving contacts; returns the impact speed (0 if none). k is the speed
+   *  boost: it scales the distance moved, while the velocity (and so every bounce and bump) stays unboosted */
+  stepBoat(dt, k = 1) {
     const p = this.pos, v = this.vel;
     const h1 = this.heading + this.yawRate * dt;
-    const x1 = p.x + v.x * dt, z1 = p.z + v.y * dt;
+    const x1 = p.x + v.x * dt * k, z1 = p.z + v.y * dt * k;
     if (!this.hullHits(x1, z1, h1)) { p.x = x1; p.z = z1; this.heading = h1; return 0; }
     // contact: which way is out?
     const hx = this._hitX, hz = this._hitZ;
@@ -443,6 +448,13 @@ export class ShikaraGame {
       else this.startTrial();
     }
     if (code === 'KeyE') this.interact();
+    if (code === 'KeyB') this.cycleBoost();
+  }
+  /** step the speed boost ×1 → ×2 → … → ×5 → ×1 (B, or the HUD's boost button) */
+  cycleBoost() { this.setBoost(this.boost >= BOOST_MAX ? 1 : this.boost + 1); }
+  setBoost(n) {
+    this.boost = clamp(Math.round(n) || 1, 1, BOOST_MAX);
+    this.app.ui?.toast(this.boost > 1 ? `⚡ Speed boost <b>×${this.boost}</b>. <kbd>B</kbd> for more${this.trial ? ' · this lap won’t count as a record' : ''}` : '🛶 Speed boost off', 1600);
   }
   /** one paddle stroke: a steady cadence of ~0.6–0.9 s (tapped, not held) builds "flow" */
   stroke(tapped) {
@@ -500,6 +512,11 @@ export class ShikaraGame {
       if (tr.countdown <= 0) { tr.t0 = this.t; tr.side = this.gateSide(tr).along; }
     }
     const frozen = tr?.countdown > 0;
+    // the boost eases in and out, so changing it never jerks the boat (or the camera)
+    this.boostK += (this.boost - this.boostK) * (1 - Math.exp(-dt * (this.boost > this.boostK ? 1.6 : 3)));
+    if (Math.abs(this.boost - this.boostK) < 0.002) this.boostK = this.boost;
+    const bk = this.boostK;
+    if (tr && bk > 1.02) tr.boosted = true; // a boosted lap is timed but never a record
     // ---- controls: hold W to row at an easy cadence, tap it in rhythm to row faster
     const fwdKey = k.has('KeyW') || k.has('ArrowUp') || (this.joyY || 0) < -0.3;
     if (fwdKey && this.t - this.lastStroke > 0.8) this.stroke(false);
@@ -516,14 +533,21 @@ export class ShikaraGame {
     // wind leans on the boat
     const wind = app.U.uWind.value;
     if (!frozen) { v.x += wind.x * 0.03 * dt; v.y += wind.y * 0.03 * dt; } else v.set(0, 0);
-    const turn = frozen ? 0 : steer * (0.5 + Math.min(Math.abs(u), 3) * 0.15);
+    // (boosted, she turns a little quicker under way, so the turning circle doesn't grow as fast as the speed)
+    const turn = frozen ? 0 : steer * (0.5 + Math.min(Math.abs(u), 3) * 0.15 * (1 + (bk - 1) * 0.5));
     this.yawRate += (turn - this.yawRate) * Math.min(1, dt * 3);
     // ---- move in substeps short enough that nothing thin is skipped
-    const sweep = Math.max(Math.hypot(v.x, v.y), Math.abs(this.yawRate) * 4.1) * dt;
-    const n = Math.min(12, Math.max(1, Math.ceil(sweep / 0.25)));
+    const sweep = Math.max(Math.hypot(v.x, v.y) * bk, Math.abs(this.yawRate) * 4.1) * dt;
+    const n = Math.min(40, Math.max(1, Math.ceil(sweep / 0.25)));
     let impact = 0;
-    for (let i = 0; i < n; i++) impact = Math.max(impact, this.stepBoat(dt / n));
-    impact = Math.max(impact, this.collideBoats());
+    // boosted, the boat can cover more than a hull's width in a frame: test the other boats every substep too,
+    // so it can't pass straight through one
+    const each = bk > 1.02;
+    for (let i = 0; i < n; i++) {
+      impact = Math.max(impact, this.stepBoat(dt / n, bk));
+      if (each) impact = Math.max(impact, this.collideBoats());
+    }
+    if (!each) impact = Math.max(impact, this.collideBoats());
     this.bump(impact);
     app.boats.player = { x: this.pos.x, z: this.pos.z, heading: this.heading };
 
@@ -649,7 +673,8 @@ export class ShikaraGame {
     if (tr.next === tr.pts.length) {
       const time = this.t - tr.t0;
       const best = this.state.best;
-      if (!best || time < best) { this.state.best = time; app.ui?.toast(`🏆 New record round Char Chinar: ${time.toFixed(1)} s!`, 4500); }
+      if (tr.boosted) app.ui?.toast(`⚡ Boosted lap: ${time.toFixed(1)} s (not a record${best ? `; best ${best.toFixed(1)} s` : ''})`, 4000);
+      else if (!best || time < best) { this.state.best = time; app.ui?.toast(`🏆 New record round Char Chinar: ${time.toFixed(1)} s!`, 4500); }
       else app.ui?.toast(`Finished in ${time.toFixed(1)} s (best ${best.toFixed(1)} s)`, 4000);
       this.state.score += 50; this.save();
       app.audio?.chime('win');
@@ -691,7 +716,7 @@ export class ShikaraGame {
     }
     const u = this.vel.x * Math.cos(this.heading) + this.vel.y * Math.sin(this.heading);
     return {
-      score: this.state.score, speed: Math.abs(u) * 3.6, flow: this.flow, lanterns: LANTERNS - this.lanterns.length,
+      score: this.state.score, speed: Math.abs(u) * this.boostK * 3.6, boost: this.boost, flow: this.flow, lanterns: LANTERNS - this.lanterns.length,
       lanternD: near ? Math.sqrt(nd) : null, // the nearest one, so lanterns can be hunted while an order is on
       quest: this.questText(), trial: tr ? (tr.t0 == null ? null : this.t - tr.t0) : null, countdown: tr?.countdown > 0 ? Math.ceil(tr.countdown) : null, best: this.state.best,
       photos: `${this.state.photos.length}/${PHOTO_SPOTS.length}`, photoHint: this.photoHint, goal,

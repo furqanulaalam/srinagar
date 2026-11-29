@@ -17,6 +17,7 @@ const dirOf = (yaw, pitch, out) => out.set(Math.sin(yaw) * Math.cos(pitch), Math
 
 const CRUISE = 19; // m/s, what the eagle settles to when left alone
 const STAND = 0.27; // body centre above the perch when standing
+export const BOOST_MAX = 5; // speed boost: ×1 … ×5 how fast the eagle covers the ground
 
 /**
  * Eagle view: fly as a Himalayan golden eagle over Srinagar.
@@ -54,6 +55,8 @@ export class EagleMode {
     this.camDist = 5.5;
     this.eye = false;
     this.best = Number(load('srinagar-sim-stoop')) || 0;
+    // speed boost (B): scales how fast the eagle travels, not the flight model, so it handles as it always does
+    this.boost = 1; this.boostK = 1;
     this.places = LANDMARKS.map((l) => ({ ...l, ...toWorld(l.lat, l.lon) }));
 
     this._kd = (e) => {
@@ -62,6 +65,7 @@ export class EagleMode {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.code === 'KeyC') this.call();
+      if (e.code === 'KeyB') this.cycleBoost();
       if (e.code === 'KeyV') { this.eye = !this.eye; this.app.ui?.toast(this.eye ? '👁️ Eagle’s-eye view. <kbd>V</kbd> to see the eagle again' : '🦅 Chase view', 1600); }
     };
     this._ku = (e) => this.keys.delete(e.code);
@@ -110,7 +114,8 @@ export class EagleMode {
     this.lastMouse = -10; this.forceFlap = 0;
     this.free.yaw = this.free.pitch = 0;
     this.hint = { kites: -100 };
-    this.stoopPeak = 0;
+    this.stoopPeak = 0; this.stoopBoosted = false;
+    this.boostK = 1; // a chosen boost carries over between visits, eased back in
     this.lastCall = -1e9; this.nextCall = 1e9; // the greeting call below sets the first gap
     // swing the camera in from wherever it was
     this.blend = { t: 0, pos: cam.position.clone(), q: cam.quaternion.clone() };
@@ -123,7 +128,7 @@ export class EagleMode {
     el.addEventListener('mousedown', this._md); window.addEventListener('mousemove', this._mm); window.addEventListener('mouseup', this._mu);
     el.addEventListener('dblclick', this._dbl); el.addEventListener('wheel', this._wheel, { passive: true }); el.addEventListener('contextmenu', this._ctx);
     this.greetT = setTimeout(() => { if (app.mode === this) this.call(); }, 900);
-    app.ui?.toast('🦅 You are a Himalayan golden eagle. Look where you want to fly. <kbd>W</kbd> beats your wings, <kbd>Shift</kbd> stoops, <kbd>S</kbd> flares to land.', 5200);
+    app.ui?.toast('🦅 You are a Himalayan golden eagle. Look where you want to fly. <kbd>W</kbd> beats your wings, <kbd>Shift</kbd> stoops, <kbd>S</kbd> flares to land. <kbd>B</kbd> for a speed boost (up to ×5).', 5200);
   }
   exit() {
     const app = this.app, el = app.renderer.domElement;
@@ -140,6 +145,13 @@ export class EagleMode {
     app.camera.up.set(0, 1, 0);
     app.camera.fov = this.fov0 || 55; app.camera.updateProjectionMatrix();
     this.airspeed = 0;
+  }
+
+  /** step the speed boost ×1 → ×2 → … → ×5 → ×1 (B, or the HUD's boost button) */
+  cycleBoost() { this.setBoost(this.boost >= BOOST_MAX ? 1 : this.boost + 1); }
+  setBoost(n) {
+    this.boost = clamp(Math.round(n) || 1, 1, BOOST_MAX);
+    this.app.ui?.toast(this.boost > 1 ? `⚡ Speed boost <b>×${this.boost}</b>. <kbd>B</kbd> for more · stoop records count only at ×1` : '🦅 Speed boost off', 1600);
   }
 
   /** call now (C, or one of the moments below); kind defaults to the full scream */
@@ -182,6 +194,11 @@ export class EagleMode {
     if (!inp.pitch && this.t - this.lastMouse > 1.5 && this.state === 'fly') this.aimPitch = approach(this.aimPitch, -0.04, 0.5, dt);
     if (!this.free.drag) { this.free.yaw = approach(this.free.yaw, 0, 2.5, dt); this.free.pitch = approach(this.free.pitch, 0, 2.5, dt); }
 
+    // the boost eases in and out (no jolt), and fades as the eagle flares so it lands at its own pace
+    const boostT = this.state === 'fly' ? lerp(this.boost, 1, this.brake) : 1;
+    this.boostK = approach(this.boostK, boostT, boostT > this.boostK ? 1.6 : 3, dt);
+    if (Math.abs(this.boostK - boostT) < 0.002) this.boostK = boostT;
+
     this.thermals.update(this.t, app);
     if (this.state === 'fly') this.fly(dt, inp);
     else if (this.state === 'land') this.landing(dt);
@@ -190,7 +207,7 @@ export class EagleMode {
     this.animate(dt);
     this.updateCamera(dt);
     const fwd = dirOf(this.yaw, 0, _v1);
-    this.skyline.update(this.pos, fwd, 120 + this.speed * 4);
+    this.skyline.update(this.pos, fwd, Math.min(2400, 120 + this.speed * this.boostK * 4));
     this.kites.update(dt, this.thermals, this.pos, app);
     this.updateStats(dt);
     if (this.state !== 'land') this.randomCall();
@@ -204,7 +221,7 @@ export class EagleMode {
     const app = this.app, T = app.terrain;
     this.stoop = approach(this.stoop, inp.stoop ? 1 : 0, inp.stoop ? 2.6 : 1.8, dt);
     this.brake = approach(this.brake, inp.brake ? 1 : 0, 4, dt);
-    const s = this.speed;
+    const s = this.speed, bk = this.boostK;
     // ---- steering: bank towards the view, turn as a coordinated turn would
     const yawErr = wrapPi(this.aimYaw - this.yaw);
     const maxBank = lerp(1.2, 0.55, this.stoop);
@@ -221,11 +238,13 @@ export class EagleMode {
     // look ahead: pull up over whatever is coming (a minaret, a roof ridge, the hillside)
     const f = dirOf(this.yaw, 0, _v1);
     let gMin = -Infinity;
-    for (const d of [3, s * 0.45 + 5, s * 0.9 + 8, s * 1.5 + 12]) {
+    // (boosted, the eagle covers more ground per second, so it looks that much further ahead)
+    for (const d of [3, s * bk * 0.45 + 5, s * bk * 0.9 + 8, s * bk * 1.5 + 12]) {
       const h = this.skyline.heightAt(this.pos.x + f.x * d, this.pos.z + f.z * d);
       gMin = Math.max(gMin, Math.atan2(h + 3.5 - this.pos.y, d));
     }
-    if (this.gamma < gMin) this.gamma = approach(this.gamma, Math.min(gMin, 1.1), 7, dt);
+    // (boosted it falls that much faster, so it pulls out that much quicker: the same path through the air)
+    if (this.gamma < gMin) this.gamma = approach(this.gamma, Math.min(gMin, 1.1), 7 * bk, dt);
     // ---- energy
     const flex = smooth(18, 50, s);
     let cd0 = lerp(0.0017, 0.0014, flex);
@@ -250,6 +269,7 @@ export class EagleMode {
     const w = app.U.uWind.value;
     dirOf(this.yaw, this.gamma, this.vel).multiplyScalar(this.speed);
     this.vel.x += w.x * 0.6; this.vel.z += w.y * 0.6; this.vel.y += this.airLift - sink;
+    if (bk !== 1) this.vel.multiplyScalar(bk); // the boost: the same flight, run over the ground faster
     this.pos.addScaledVector(this.vel, dt);
     const lim = T.far.half * 0.95;
     this.pos.x = clamp(this.pos.x, -lim, lim); this.pos.z = clamp(this.pos.z, -lim, lim);
@@ -259,24 +279,26 @@ export class EagleMode {
     this.agl = this.pos.y - hS;
     const water = T.isWater(this.pos.x, this.pos.z) && hS - (app.boats?.waterLevelAt(this.pos.x, this.pos.z) ?? -1e9) < 0.6;
     this.overWater = water;
-    if (inp.brake && this.agl < 4.5 && this.speed < 15 && !water) { this.startLanding(hS); return; }
+    // (over the ground, not just through the air: a boost has to have faded in the flare before it can set down)
+    if (inp.brake && this.agl < 4.5 && this.speed * bk < 15 && !water) { this.startLanding(hS); return; }
     if (this.pos.y < hS + 0.4) {
-      const hit = -this.vel.y;
+      const hit = -this.vel.y / bk; // how hard it struck, in the flight model's own terms
       this.pos.y = hS + 0.4;
       if (this.gamma < 0.05) this.gamma = 0.08 + Math.min(0.4, hit * 0.02);
       if (hit > 7) { this.speed *= 0.8; this.shake = Math.min(1, hit / 20); app.audio?.chime('thud'); }
       if (water && this.speed > 8 && this.t - (this.lastSplash || 0) > 0.6) { this.lastSplash = this.t; app.audio?.splash?.(); }
     }
-    // stoop record
-    if (this.stoop > 0.5) this.stoopPeak = Math.max(this.stoopPeak, this.speed);
+    // stoop record (a boosted stoop doesn't count)
+    if (this.stoop > 0.5) { this.stoopPeak = Math.max(this.stoopPeak, this.speed); if (bk > 1.02) this.stoopBoosted = true; }
     else if (this.stoopPeak > 0) {
       const kmh = this.stoopPeak * 3.6;
-      if (kmh > 120) {
+      if (this.stoopBoosted) { if (kmh > 120) this.maybeCall('stoop'); }
+      else if (kmh > 120) {
         if (kmh > this.best + 1) { this.best = kmh; save('srinagar-sim-stoop', String(Math.round(kmh))); app.ui?.toast(`🦅 New fastest stoop: <b>${Math.round(kmh)} km/h</b>`, 2600); }
         else app.ui?.toast(`Stoop: ${Math.round(kmh)} km/h · best ${Math.round(this.best)} km/h`, 1800);
         this.maybeCall('stoop');
       }
-      this.stoopPeak = 0;
+      this.stoopPeak = 0; this.stoopBoosted = false;
     }
   }
 
@@ -418,7 +440,7 @@ export class EagleMode {
     _q.setFromRotationMatrix(_m);
     _q2.setFromAxisAngle(_v6.set(0, 0, 1), -this.roll * rollK * (1 - this.perch));
     _q.multiply(_q2);
-    const fov = (this.eye ? 64 : 55) + 18 * smooth(22, 100, s);
+    const fov = (this.eye ? 64 : 55) + 18 * smooth(22, 100, s * this.boostK); // (a boost widens it too, up to the same limit)
     if (this.blend && this.blend.t < 1) {
       const b = this.blend;
       b.t = Math.min(1, b.t + dt / 1.6);
@@ -445,7 +467,7 @@ export class EagleMode {
   updateStats(dt) {
     const app = this.app, T = app.terrain;
     this.vario = approach(this.vario || 0, this.vel.y, 2, dt);
-    this.airspeed = this.state === 'fly' ? this.speed : 0;
+    this.airspeed = this.state === 'fly' ? this.speed * this.boostK : 0;
     this.placeT = (this.placeT || 0) - dt;
     if (this.placeT <= 0) {
       this.placeT = 0.5;
@@ -454,7 +476,7 @@ export class EagleMode {
     }
     const heading = ((-this.yaw * 180) / Math.PI + 180 + 360) % 360; // yaw 0 faces +z (south)
     this.stats = {
-      state: this.state, agl: this.agl ?? 0, asl: this.pos.y, speed: this.speed, vario: this.vario, heading,
+      state: this.state, agl: this.agl ?? 0, asl: this.pos.y, speed: this.speed, fast: this.speed * this.boostK, boost: this.boost, vario: this.vario, heading,
       lift: this.airLift || 0, stoop: this.stoop > 0.5, place: this.place, best: this.best, ground: T.heightAt(this.pos.x, this.pos.z),
     };
   }

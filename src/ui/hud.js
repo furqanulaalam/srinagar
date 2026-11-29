@@ -301,14 +301,23 @@ export async function setupUI(app) {
   // ---------------------------------------------------------------- game / eagle HUD, help, toasts
   const gameEl = h(`<div class="panel game" style="display:none"></div>`);
   root.append(gameEl);
+  // the speed boost readout is a button too (for touch screens): each press steps ×1 → ×5 → ×1, like B.
+  // On pointerdown, not click: the panel is rebuilt as its numbers change, which can swallow a click
+  gameEl.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('[data-boost]') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault(); // (and keep focus off it, so Space still beats the eagle's wings)
+    const m = app.mode;
+    if (m === modes.eagle || m === modes.shikara) m.cycleBoost();
+  });
+  const boostCell = (n) => `<button class="boost${n > 1 ? ' on' : ''}" data-boost title="Speed boost: click or press B to step ×1 → ×5"><div class="lbl">Boost <kbd>B</kbd></div><div class="big">${n > 1 ? '⚡' : ''}×${n}</div></button>`;
   // the game's keys as buttons, for touch screens (and anyone who'd rather click)
   const gameBtns = h(`<div class="game-btns" style="display:none"><button class="btn" data-k="KeyE" title="Pick up / deliver kahwa (E)">☕ <kbd>E</kbd></button><button class="btn" data-k="KeyT" title="Start or abandon the Char Chinar time trial (T)">⏱ <kbd>T</kbd></button></div>`);
   root.append(gameBtns);
   gameBtns.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (b && app.mode.name === 'shikara') { modes.shikara.onPress(b.dataset.k); b.blur(); } });
   const HELP = {
     explore: `<b>Explore</b> · drag to orbit · right-drag to pan · scroll to zoom · click a label to fly there<br><kbd>1</kbd>–<kbd>4</kbd> modes · <kbd>G</kbd> places · <kbd>P</kbd> playground · <kbd>H</kbd> photo · <kbd>M</kbd> sound`,
-    eagle: `<b>Eagle</b> · drag to steer: look where you want to fly (double-click locks the mouse) · <kbd>W</kbd> beat your wings · <kbd>Shift</kbd> stoop · <kbd>S</kbd> flare, and land when low and slow · <kbd>A</kbd>/<kbd>D</kbd> bank · <kbd>E</kbd>/<kbd>Q</kbd> climb/dive<br><kbd>C</kbd> call · <kbd>V</kbd> eagle’s-eye view · right-drag to look around · scroll to zoom`,
-    shikara: `<b>Shikara</b> · hold <kbd>W</kbd> to row, or tap it in a steady rhythm to row faster · <kbd>A</kbd>/<kbd>D</kbd> steer · <kbd>S</kbd> back water · drag to look around · <kbd>E</kbd> pick up or deliver kahwa · <kbd>T</kbd> Char Chinar time trial`,
+    eagle: `<b>Eagle</b> · drag to steer: look where you want to fly (double-click locks the mouse) · <kbd>W</kbd> beat your wings · <kbd>Shift</kbd> stoop · <kbd>S</kbd> flare, and land when low and slow · <kbd>A</kbd>/<kbd>D</kbd> bank · <kbd>E</kbd>/<kbd>Q</kbd> climb/dive<br><kbd>B</kbd> speed boost (×1–×5) · <kbd>C</kbd> call · <kbd>V</kbd> eagle’s-eye view · right-drag to look around · scroll to zoom`,
+    shikara: `<b>Shikara</b> · hold <kbd>W</kbd> to row, or tap it in a steady rhythm to row faster · <kbd>A</kbd>/<kbd>D</kbd> steer · <kbd>S</kbd> back water · drag to look around · <kbd>E</kbd> pick up or deliver kahwa · <kbd>T</kbd> Char Chinar time trial · <kbd>B</kbd> speed boost (×1–×5)`,
     tour: `<b>Guided tour</b> · sit back. Use the card to pause, skip or end the tour.`,
   };
   const helpEl = h(`<div class="panel help">${HELP.explore}</div>`);
@@ -441,7 +450,7 @@ export async function setupUI(app) {
     const T = app.terrain, cp = app.camera.position;
     const near = T.isWater(cp.x, cp.z) || T.isWater(cp.x + 40, cp.z) || T.isWater(cp.x - 40, cp.z) ? 1 : 0;
     const agl = cp.y - T.heightAt(cp.x, cp.z);
-    audio.update(dt, { rush: app.mode.name === 'eagle' ? modes.eagle.airspeed : 0, nearWater: near * Math.max(0, 1 - agl / 300), wind: app.wx.wind, altitude: agl, rain: app.U.uRain.value, snow: app.U.uSnowFall.value, day: app.U.uDayFactor.value, temp: app.wx.temp });
+    audio.update(dt, { rush: app.mode.name === 'eagle' ? Math.min(modes.eagle.airspeed, 130) : 0, nearWater: near * Math.max(0, 1 - agl / 300), wind: app.wx.wind, altitude: agl, rain: app.U.uRain.value, snow: app.U.uSnowFall.value, day: app.U.uDayFactor.value, temp: app.wx.temp });
 
     // game HUD (10 Hz, and only when the text changed: innerHTML forces a layout)
     gameAcc += dt;
@@ -455,6 +464,7 @@ export async function setupUI(app) {
         const arrow = g.goal ? `<div class="goal"><div class="lbl">${g.goal.label}</div><div class="big"><span class="arrow" style="transform:rotate(${Math.round((g.goal.rel * 180) / Math.PI / 10) * 10}deg)">↑</span> ${g.goal.d < 1000 ? `${Math.round(g.goal.d / 5) * 5}<small> m</small>` : `${(g.goal.d / 1000).toFixed(1)}<small> km</small>`}</div></div>` : '';
         html = `<div><div class="lbl">Score</div><div class="big">${g.score}</div></div>
           <div><div class="lbl">Speed</div><div class="big">${g.speed.toFixed(1)}<small> km/h</small></div></div>
+          ${boostCell(g.boost)}
           <div><div class="lbl">Rhythm</div><div class="big">${'●'.repeat(dots)}${'○'.repeat(5 - dots)}</div></div>
           <div><div class="lbl">Lanterns</div><div class="big">🏮 ${g.lanterns}${g.lanternD != null ? `<small> · ${g.lanternD < 1000 ? `${Math.round(g.lanternD / 10) * 10} m` : `${(g.lanternD / 1000).toFixed(1)} km`}</small>` : ''}</div></div>
           <div><div class="lbl">Photos</div><div class="big">📸 ${g.photos}</div></div>
@@ -473,7 +483,8 @@ export async function setupUI(app) {
           : s.lift > 0.8 ? `🌀 In lift, +${s.lift.toFixed(1)} m/s: circle to climb`
           : s.speed < 9 ? '⚠️ Slow: dive a little or beat your wings' : '';
         html = `<div><div class="lbl">Height</div><div class="big">${Math.round(s.agl)}<small> m</small></div></div>
-          <div><div class="lbl">Airspeed</div><div class="big">${Math.round(s.speed * 3.6 / 2) * 2}<small> km/h</small></div></div>
+          <div><div class="lbl">${s.boost > 1 ? 'Speed' : 'Airspeed'}</div><div class="big">${Math.round(s.fast * 3.6 / 2) * 2}<small> km/h</small></div></div>
+          ${boostCell(s.boost)}
           <div class="vario"><div class="lbl">Vario</div><div class="big">${vario}</div></div>
           <div><div class="lbl">Heading</div><div class="big">${(Math.round(s.heading / 5) * 5) % 360}° ${cardinal(s.heading)}</div></div>
           <div><div class="lbl">Altitude</div><div class="big">${Math.round(s.asl / 5) * 5}<small> m</small></div></div>
