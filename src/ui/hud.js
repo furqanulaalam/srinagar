@@ -12,6 +12,7 @@ import { ShikaraGame } from '../modes/shikaraGame.js';
 import { TourMode } from '../modes/tour.js';
 import { Ambient } from '../audio/ambient.js';
 import { save } from '../core/storage.js';
+import { CREATOR } from '../data/creator.js';
 
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const compass16 = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
@@ -387,6 +388,7 @@ export async function setupUI(app) {
   // keyboard
   window.addEventListener('keydown', (e) => {
     if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if (app.egg?.active) return; // the signature in the sky has the keyboard while it's up
     const m = { Digit1: 'explore', Digit2: 'eagle', Digit3: 'shikara', Digit4: 'tour' }[e.code];
     if (m) app.setMode(m);
     if (e.code === 'KeyP') togglePlay();
@@ -394,6 +396,17 @@ export async function setupUI(app) {
     if (e.code === 'KeyH') photoMode(!root.classList.contains('hidden'));
     if (e.code === 'KeyM') toggleSound();
     if (e.code === 'Escape') { if (root.classList.contains('hidden')) photoMode(false); else if (app.mode.name !== 'explore') app.setMode('explore'); }
+  });
+  // easter egg: type the maker's name anywhere (not in a text box) for the signature in the sky.
+  // Its code loads only then, and a failure there is logged and goes no further.
+  let typed = '';
+  const signature = () => import('../modes/easterEgg.js')
+    .then(({ SkySignature }) => { app.egg ||= new SkySignature(app, root); app.egg.start(); })
+    .catch((e) => console.error('[signature] failed', e));
+  window.addEventListener('keydown', (e) => {
+    if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey || e.key?.length !== 1) return;
+    typed = (typed + e.key.toLowerCase()).slice(-CREATOR.secret.length);
+    if (typed === CREATOR.secret && !app.egg?.active) { typed = ''; signature(); }
   });
   // start audio on first interaction if the user enabled it before
   const qp = new URLSearchParams(location.search);

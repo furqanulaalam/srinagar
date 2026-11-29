@@ -262,13 +262,15 @@ async function init() {
     U.uTime.value = realTime;
     lighting.timeScale = clock.live ? 1 : Math.min(clock.speed, 600);
 
-    if (app.mode?.update) app.mode.update(dt);
+    // the signature in the sky (an easter egg) takes the camera for a while and pauses the mode underneath
+    if (app.egg?.active) app.egg.update(dt);
+    else if (app.mode?.update) app.mode.update(dt);
     else controls.update();
     // keep the camera above ground
     const gy = terrain.heightAt(camera.position.x, camera.position.z) + 2.5;
     if (camera.position.y < gy) camera.position.y = gy;
 
-    focus.copy(app.mode?.focus ?? controls.target);
+    focus.copy((app.egg?.active && app.egg.focus) || app.mode?.focus || controls.target);
     lighting.update(dt, realTime, astro, wx, season, camera, focus);
     tShadow.update(U.uLightDir.value);
     cloudField.update(camera);
