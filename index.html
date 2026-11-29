@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>Srinagar · Live</title>
     <meta name="description" content="A real-time 3D simulation of Srinagar, Kashmir — live weather, true sun, moon and stars." />
     <meta name="theme-color" content="#1c140f" />
@@ -219,6 +219,21 @@
         <h1>Srinagar</h1>
         <p class="loader-sub">City of the Jhelum, the Dal and the chinar</p>
         <p class="loader-status"><span class="loader-msg">Waking the valley…</span><b class="loader-pct">0%</b></p>
+      </div>
+    </div>
+    <!-- Phones held upright: ask for landscape. Shown by CSS alone (styles.css, #rotate), so it is up from the first paint;
+         src/ui/orientation.js wires the buttons. The city keeps loading underneath. -->
+    <div id="rotate" role="dialog" aria-modal="true" aria-labelledby="rotate-title">
+      <div class="rt-inner">
+        <svg class="rt-phone" viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="20" y="6" width="24" height="52" rx="4.5" fill="none" stroke="currentColor" stroke-width="2.4" />
+          <path d="M28.5 11.5h7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+          <circle cx="32" cy="52" r="1.8" fill="currentColor" />
+        </svg>
+        <h2 id="rotate-title">Turn your phone sideways</h2>
+        <p>Srinagar is a wide valley: the Dal, the hills and the controls all need the width of a landscape screen.</p>
+        <button type="button" class="rt-fs" hidden>Full screen, in landscape</button>
+        <button type="button" class="rt-skip">Carry on in portrait</button>
       </div>
     </div>
     <script type="module" src="/src/main.js"></script>

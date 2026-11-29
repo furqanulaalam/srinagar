@@ -36,8 +36,10 @@ import { Water } from './world/water.js';
 import { Lighting } from './world/lighting.js';
 import { CloudField } from './world/cloudField.js';
 import { finishShader, DynamicResolution } from './core/post.js';
+import { setupOrientation } from './ui/orientation.js';
 
 const BASE = import.meta.env.BASE_URL;
+setupOrientation(); // the "turn your phone sideways" card's buttons, before anything slow
 const loaderMsg = document.querySelector('.loader-msg');
 const loaderEl = document.getElementById('loader');
 const loaderPct = document.querySelector('.loader-pct');
@@ -208,6 +210,10 @@ async function init() {
     grade.uniforms.uSharpen.value = 0.3 + 0.35 * (1 - Math.min(1, renderer.getPixelRatio() / dpr));
   };
   window.addEventListener('resize', resize);
+  // turning a phone: some browsers fire 'resize' before the new size has settled, so look again a moment later
+  const settle = () => { setTimeout(resize, 120); setTimeout(resize, 500); };
+  screen.orientation?.addEventListener?.('change', settle);
+  window.addEventListener('orientationchange', settle);
   resize();
   const dynRes = new DynamicResolution({
     start: renderer.getPixelRatio(), min: quality.minPixelRatio, max: quality.maxPixelRatio,

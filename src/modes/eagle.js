@@ -128,7 +128,9 @@ export class EagleMode {
     el.addEventListener('mousedown', this._md); window.addEventListener('mousemove', this._mm); window.addEventListener('mouseup', this._mu);
     el.addEventListener('dblclick', this._dbl); el.addEventListener('wheel', this._wheel, { passive: true }); el.addEventListener('contextmenu', this._ctx);
     this.greetT = setTimeout(() => { if (app.mode === this) this.call(); }, 900);
-    app.ui?.toast('🦅 You are a Himalayan golden eagle. Look where you want to fly. <kbd>W</kbd> beats your wings, <kbd>Shift</kbd> stoops, <kbd>S</kbd> flares to land. <kbd>B</kbd> for a speed boost (up to ×5).', 5200);
+    app.ui?.toast(app.touch
+      ? '🦅 You are a Himalayan golden eagle. The left stick steers. The right stick: up beats your wings, down stoops, left flares to land. Tap Boost for speed (up to ×5).'
+      : '🦅 You are a Himalayan golden eagle. Look where you want to fly. <kbd>W</kbd> beats your wings, <kbd>Shift</kbd> stoops, <kbd>S</kbd> flares to land. <kbd>B</kbd> for a speed boost (up to ×5).', 5200);
   }
   exit() {
     const app = this.app, el = app.renderer.domElement;

@@ -146,7 +146,8 @@ export class ShikaraGame {
     if (!this.quest) this.newQuest();
     this.snapCamera();
     const ice = app.U.uIce.value;
-    app.ui?.toast(ice > 0.3 ? '🛶 ❄️ Ice on the Dal: heavy going today. W row · A/D steer · S back · E kahwa · T time trial · B speed boost' : '🛶 Your shikara awaits. W row · A/D steer · S back water · E kahwa · T time trial · B speed boost · find the lanterns!', 5000);
+    const keys = app.touch ? 'Stick up to row, sideways to steer, down to back water · ☕ kahwa · ⏱ time trial · tap Boost for speed' : null;
+    app.ui?.toast(ice > 0.3 ? `🛶 ❄️ Ice on the Dal: heavy going today. ${keys || 'W row · A/D steer · S back · E kahwa · T time trial · B speed boost'}` : `🛶 Your shikara awaits. ${keys || 'W row · A/D steer · S back water · E kahwa · T time trial · B speed boost'} · find the lanterns!`, 5000);
   }
   exit() {
     window.removeEventListener('keydown', this._kd); window.removeEventListener('keyup', this._ku); window.removeEventListener('blur', this._blur);

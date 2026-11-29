@@ -13,6 +13,7 @@ import { TourMode } from '../modes/tour.js';
 import { Ambient } from '../audio/ambient.js';
 import { save } from '../core/storage.js';
 import { CREATOR } from '../data/creator.js';
+import { canFullscreen, toggleFullscreen } from './orientation.js';
 
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const compass16 = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
@@ -43,6 +44,11 @@ const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export async function setupUI(app) {
   const root = document.getElementById('ui');
+  root.dataset.mode = 'explore'; // styles.css lays out small screens per mode
+  // a touch screen (a phone or tablet): the hints talk about the sticks and buttons, not keys
+  app.touch = matchMedia('(pointer: coarse)').matches;
+  // a phone (on its side, or upright): the clock panel starts folded, its details a tap on the time away
+  const short = matchMedia('(max-height: 520px), (max-width: 760px)');
   const audio = new Ambient();
   app.audio = audio;
   app.lighting.onThunder = (km) => audio.thunder(km);
@@ -56,6 +62,7 @@ export async function setupUI(app) {
     app.mode?.exit?.();
     app.mode = modes[name];
     app.mode.enter?.();
+    root.dataset.mode = name;
     root.querySelectorAll('.modebar [data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === name));
     gameEl.style.display = name === 'shikara' || name === 'eagle' ? 'flex' : 'none';
     gameBtns.style.display = name === 'shikara' ? 'flex' : 'none';
@@ -89,6 +96,7 @@ export async function setupUI(app) {
   </div>`);
   root.append(hud);
   const $ = (s) => hud.querySelector(s);
+  if (short.matches) hud.classList.add('folded');
 
   // ---------------------------------------------------------------- mode bar
   const bar = h(`<div class="panel modebar">
@@ -101,6 +109,7 @@ export async function setupUI(app) {
     <button data-act="play" title="Time & weather playground (P)"><span class="ico">⏳</span><span class="t">Playground</span></button>
     <button data-act="photo" title="Photo mode (H)"><span class="ico">📷</span></button>
     <button data-act="sound" title="Sound (M)"><span class="ico">🔇</span></button>
+    ${app.touch && canFullscreen() ? '<button data-act="full" title="Full screen"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>' : ''}
   </div>`);
   root.append(bar);
   bar.addEventListener('click', (e) => {
@@ -111,6 +120,7 @@ export async function setupUI(app) {
     if (b.dataset.act === 'places') togglePlaces();
     if (b.dataset.act === 'photo') photoMode(true);
     if (b.dataset.act === 'sound') toggleSound();
+    if (b.dataset.act === 'full') toggleFullscreen();
   });
   const soundBtn = bar.querySelector('[data-act=sound] .ico');
   function toggleSound() {
@@ -328,9 +338,12 @@ export async function setupUI(app) {
   let toastT;
   function toast(msg, ms = 2500) {
     toastEl.innerHTML = msg; toastEl.classList.remove('hide');
-    // sit below the game panel when it's showing (it grows with the quest text)
-    toastEl.style.top = gameEl.style.display !== 'none' ? `${gameEl.offsetTop + gameEl.offsetHeight + 12}px` : '';
+    placeToast();
     clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.add('hide'), ms);
+  }
+  // sit below the game panel when it's showing (it grows with the quest text, and wraps onto rows on a phone)
+  function placeToast() {
+    toastEl.style.top = gameEl.style.display !== 'none' && gameEl.offsetHeight ? `${gameEl.offsetTop + gameEl.offsetHeight + 12}px` : '';
   }
   function flash() {
     const f = h(`<div style="position:fixed;inset:0;background:#fff;opacity:.85;transition:opacity .6s;pointer-events:none;z-index:40"></div>`);
@@ -368,7 +381,9 @@ export async function setupUI(app) {
   };
 
   // mobile joysticks
-  const joyL = h(`<div class="joy l"><i></i></div>`), joyR = h(`<div class="joy r"><i></i></div>`);
+  const joyL = h(`<div class="joy l"><i></i></div>`);
+  // the eagle's right stick: up beats the wings, down stoops, left flares (see EagleMode.update)
+  const joyR = h(`<div class="joy r"><i></i><b class="n">flap</b><b class="s">stoop</b><b class="w">flare</b></div>`);
   root.append(joyL, joyR);
   const joy = (el, cb) => {
     const knob = el.querySelector('i');
@@ -497,7 +512,7 @@ export async function setupUI(app) {
         const v = Math.round(s.vario * 2) / 2;
         const vario = perched ? '–' : `<span class="${v > 0.2 ? 'up' : v < -0.2 ? 'down' : ''}">${v > 0.2 ? '↑' : v < -0.2 ? '↓' : '·'} ${Math.abs(v).toFixed(1)}</span><small> m/s</small>`;
         const where = s.place ? (s.place.over ? `${perched ? 'Perched' : 'Over'} ${s.place.name}` : `${s.place.name} · ${s.place.d < 1000 ? `${Math.round(s.place.d / 50) * 50} m` : `${(s.place.d / 1000).toFixed(1)} km`}`) : '';
-        const note = perched ? '🪶 Perched. <kbd>W</kbd> to take off · look around with the mouse'
+        const note = perched ? (app.touch ? '🪶 Perched. Push the right stick up to take off' : '🪶 Perched. <kbd>W</kbd> to take off · look around with the mouse')
           : s.stoop ? '⚡ Stooping: wings tucked, falling like a stone'
           : s.lift > 0.8 ? `🌀 In lift, +${s.lift.toFixed(1)} m/s: circle to climb`
           : s.speed < 9 ? '⚠️ Slow: dive a little or beat your wings' : '';
@@ -519,6 +534,8 @@ export async function setupUI(app) {
           const w = Math.max(el.getBoundingClientRect().width, cellW.get(el.dataset.w) || 0);
           cellW.set(el.dataset.w, w); el.style.minWidth = `${Math.ceil(w)}px`;
         }
+        // a toast raised as the mode began (before the panel had its numbers) moves down out of its way
+        if (!toastEl.classList.contains('hide')) placeToast();
       }
     }
 
