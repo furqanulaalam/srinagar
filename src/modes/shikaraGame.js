@@ -137,7 +137,7 @@ export class ShikaraGame {
       this.heading = -Math.PI / 3;
       this.placeClear(this.pos, 18);
     }
-    this.vel.set(0, 0); this.yawRate = 0;
+    this.vel.set(0, 0); this.yawRate = 0; this.speedShown = 0;
     this.boostK = 1; // a chosen boost carries over between visits, eased back in
     this.boat.visible = true;
     this.markers.visible = true;
@@ -423,7 +423,7 @@ export class ShikaraGame {
     this.pos.set(pts[0].x + d0.x * 12, L, pts[0].z + d0.y * 12);
     this.heading = Math.atan2(d0.y, d0.x);
     this.placeClear(this.pos);
-    this.vel.set(0, 0); this.yawRate = 0; this.flow = 1;
+    this.vel.set(0, 0); this.yawRate = 0; this.flow = 1; this.speedShown = 0;
     this.snapCamera();
     this.trial = { next: 1, t0: null, countdown: 3, pts, dirs, side: null };
     this.app.audio?.chime('tick');
@@ -569,6 +569,10 @@ export class ShikaraGame {
     this.updateQuest();
     this.updateTrial(dt);
     this.updatePhotos();
+    // the speed readout averages over a stroke or so: each stroke kicks the boat and drag bleeds it off, and
+    // the raw figure would saw up and down with every pull of the paddle
+    const uNow = Math.abs(this.vel.x * Math.cos(this.heading) + this.vel.y * Math.sin(this.heading)) * this.boostK;
+    this.speedShown = this.speedShown == null ? uNow : this.speedShown + (uNow - this.speedShown) * (1 - Math.exp(-dt / 0.7));
     this.hud = this.hudState();
   }
 
@@ -714,9 +718,8 @@ export class ShikaraGame {
       goal.d = Math.hypot(goal.x - this.pos.x, goal.z - this.pos.z);
       goal.rel = wrapPi(Math.atan2(goal.z - this.pos.z, goal.x - this.pos.x) - this.heading);
     }
-    const u = this.vel.x * Math.cos(this.heading) + this.vel.y * Math.sin(this.heading);
     return {
-      score: this.state.score, speed: Math.abs(u) * this.boostK * 3.6, boost: this.boost, flow: this.flow, lanterns: LANTERNS - this.lanterns.length,
+      score: this.state.score, speed: (this.speedShown ?? 0) * 3.6, boost: this.boost, flow: this.flow, lanterns: LANTERNS - this.lanterns.length,
       lanternD: near ? Math.sqrt(nd) : null, // the nearest one, so lanterns can be hunted while an order is on
       quest: this.questText(), trial: tr ? (tr.t0 == null ? null : this.t - tr.t0) : null, countdown: tr?.countdown > 0 ? Math.ceil(tr.countdown) : null, best: this.state.best,
       photos: `${this.state.photos.length}/${PHOTO_SPOTS.length}`, photoHint: this.photoHint, goal,

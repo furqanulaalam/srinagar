@@ -417,6 +417,7 @@ export async function setupUI(app) {
   // ---------------------------------------------------------------- per-frame
   const proj = new THREE.Vector3();
   let acc = 1, gameAcc = 1, lastGameHtml = '';
+  const cellW = new Map(); let cellMode = ''; // widest each game-HUD cell has been (see below)
   app.ui.update = (dt) => {
     // labels: project, then place greedily by importance so they never pile up on each other.
     // Only transforms/opacity are written (no layout), and only when they change.
@@ -474,14 +475,14 @@ export async function setupUI(app) {
         const g = modes.shikara.hud;
         const dots = clampN(Math.round(((g.flow - 0.8) / 0.8) * 5), 0, 5);
         // the guide arrow turns in 10° steps so the panel isn't rebuilt every frame
-        const arrow = g.goal ? `<div class="goal"><div class="lbl">${g.goal.label}</div><div class="big"><span class="arrow" style="transform:rotate(${Math.round((g.goal.rel * 180) / Math.PI / 10) * 10}deg)">↑</span> ${g.goal.d < 1000 ? `${Math.round(g.goal.d / 5) * 5}<small> m</small>` : `${(g.goal.d / 1000).toFixed(1)}<small> km</small>`}</div></div>` : '';
-        html = `<div><div class="lbl">Score</div><div class="big">${g.score}</div></div>
-          <div><div class="lbl">Speed</div><div class="big">${g.speed.toFixed(1)}<small> km/h</small></div></div>
+        const arrow = g.goal ? `<div class="goal" data-w="goal"><div class="lbl">${g.goal.label}</div><div class="big"><span class="arrow" style="transform:rotate(${Math.round((g.goal.rel * 180) / Math.PI / 10) * 10}deg)">↑</span> ${g.goal.d < 1000 ? `${Math.round(g.goal.d / 5) * 5}<small> m</small>` : `${(g.goal.d / 1000).toFixed(1)}<small> km</small>`}</div></div>` : '';
+        html = `<div data-w="score"><div class="lbl">Score</div><div class="big">${g.score}</div></div>
+          <div data-w="speed"><div class="lbl">Speed</div><div class="big">${g.speed.toFixed(1)}<small> km/h</small></div></div>
           ${boostCell(g.boost)}
           <div><div class="lbl">Rhythm</div><div class="big">${'●'.repeat(dots)}${'○'.repeat(5 - dots)}</div></div>
-          <div><div class="lbl">Lanterns</div><div class="big">🏮 ${g.lanterns}${g.lanternD != null ? `<small> · ${g.lanternD < 1000 ? `${Math.round(g.lanternD / 10) * 10} m` : `${(g.lanternD / 1000).toFixed(1)} km`}</small>` : ''}</div></div>
+          <div data-w="lantern"><div class="lbl">Lanterns</div><div class="big">🏮 ${g.lanterns}${g.lanternD != null ? `<small> · ${g.lanternD < 1000 ? `${Math.round(g.lanternD / 10) * 10} m` : `${(g.lanternD / 1000).toFixed(1)} km`}</small>` : ''}</div></div>
           <div><div class="lbl">Photos</div><div class="big">📸 ${g.photos}</div></div>
-          ${g.countdown != null ? `<div><div class="lbl">Get ready</div><div class="big countdown">${g.countdown}</div></div>` : g.trial != null ? `<div><div class="lbl">Time trial</div><div class="big">⏱ ${g.trial.toFixed(1)}s</div></div>` : g.best ? `<div><div class="lbl">Best lap</div><div class="big">${g.best.toFixed(1)}s</div></div>` : ''}
+          ${g.countdown != null ? `<div data-w="trial"><div class="lbl">Get ready</div><div class="big countdown">${g.countdown}</div></div>` : g.trial != null ? `<div data-w="trial"><div class="lbl">Time trial</div><div class="big">⏱ ${g.trial.toFixed(1)}s</div></div>` : g.best ? `<div data-w="trial"><div class="lbl">Best lap</div><div class="big">${g.best.toFixed(1)}s</div></div>` : ''}
           ${arrow}
           <div class="quest">${g.quest}${g.photoHint ? '<br><span class="hint">📷 Something here is worth a photograph…</span>' : ''}</div>`;
       } else if (app.mode.name === 'eagle' && modes.eagle.stats) {
@@ -495,16 +496,25 @@ export async function setupUI(app) {
           : s.stoop ? '⚡ Stooping: wings tucked, falling like a stone'
           : s.lift > 0.8 ? `🌀 In lift, +${s.lift.toFixed(1)} m/s: circle to climb`
           : s.speed < 9 ? '⚠️ Slow: dive a little or beat your wings' : '';
-        html = `<div><div class="lbl">Height</div><div class="big">${Math.round(s.agl)}<small> m</small></div></div>
-          <div><div class="lbl">${s.boost > 1 ? 'Speed' : 'Airspeed'}</div><div class="big">${Math.round(s.fast * 3.6 / 2) * 2}<small> km/h</small></div></div>
+        html = `<div data-w="height"><div class="lbl">Height</div><div class="big">${Math.round(s.agl)}<small> m</small></div></div>
+          <div data-w="speed"><div class="lbl">${s.boost > 1 ? 'Speed' : 'Airspeed'}</div><div class="big">${Math.round(s.fast * 3.6 / 2) * 2}<small> km/h</small></div></div>
           ${boostCell(s.boost)}
-          <div class="vario"><div class="lbl">Vario</div><div class="big">${vario}</div></div>
-          <div><div class="lbl">Heading</div><div class="big">${(Math.round(s.heading / 5) * 5) % 360}° ${cardinal(s.heading)}</div></div>
-          <div><div class="lbl">Altitude</div><div class="big">${Math.round(s.asl / 5) * 5}<small> m</small></div></div>
-          ${s.best ? `<div><div class="lbl">Best stoop</div><div class="big">${Math.round(s.best)}<small> km/h</small></div></div>` : ''}
+          <div class="vario" data-w="vario"><div class="lbl">Vario</div><div class="big">${vario}</div></div>
+          <div data-w="heading"><div class="lbl">Heading</div><div class="big">${(((Math.round(s.heading / 5) * 5) % 360) + 360) % 360}° ${cardinal(s.heading)}</div></div>
+          <div data-w="alt"><div class="lbl">Altitude</div><div class="big">${Math.round(s.asl / 5) * 5}<small> m</small></div></div>
+          ${s.best ? `<div data-w="best"><div class="lbl">Best stoop</div><div class="big">${Math.round(s.best)}<small> km/h</small></div></div>` : ''}
           <div class="quest">${where}${note ? `<br><span class="hint">${note}</span>` : ''}</div>`;
       }
-      if (html != null && html !== lastGameHtml) { gameEl.innerHTML = html; lastGameHtml = html; }
+      if (html != null && html !== lastGameHtml) {
+        gameEl.innerHTML = html; lastGameHtml = html;
+        // the panel is centred, so a cell that grew or shrank by a digit (9.9 → 10.0, 95 m → 100 m, m → km, 5° N →
+        // 355° NNE) would shift the whole bar sideways. Each cell keeps the widest it has been this visit instead
+        if (cellMode !== app.mode.name) { cellW.clear(); cellMode = app.mode.name; }
+        for (const el of gameEl.querySelectorAll('[data-w]')) {
+          const w = Math.max(el.getBoundingClientRect().width, cellW.get(el.dataset.w) || 0);
+          cellW.set(el.dataset.w, w); el.style.minWidth = `${Math.ceil(w)}px`;
+        }
+      }
     }
 
     acc += dt;

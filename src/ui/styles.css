@@ -185,7 +185,8 @@ input[type='datetime-local'], select { width: 100%; background: rgba(0, 0, 0, 0.
 .game { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); padding: 10px 18px; display: flex; gap: 22px; align-items: center; font-size: 13px; }
 .game .big { font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .game .lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
-.game .quest { max-width: 320px; font-size: 12.5px; color: var(--gold); }
+/* a fixed width: the text changes as you go (the bonus counting down, place names), and the panel is centred */
+.game .quest { width: 320px; max-width: 320px; font-size: 12.5px; color: var(--gold); }
 .game .quest kbd { display: inline-block; min-width: 18px; padding: 0 4px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; font: 11px var(--sans); color: var(--text); text-align: center; background: rgba(255, 255, 255, 0.06); }
 .game .quest .hint { color: var(--muted); font-style: italic; }
 .game .goal .big { white-space: nowrap; }
