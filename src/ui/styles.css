@@ -307,6 +307,25 @@ input[type='datetime-local'], select { width: 100%; background: rgba(0, 0, 0, 0.
 #rotate .rt-skip { border: 1px solid var(--line); background: rgba(255, 255, 255, 0.05); color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .rt-phone { animation: none; transform: rotate(-90deg); } }
 
+/* ---- phones, for now: "open it on a computer" (index.html #phone, src/ui/orientation.js PHONE_QUERY).
+   It sits over everything, and the loading screen under it is taken out so its animations cost nothing */
+#phone { display: none; position: fixed; inset: 0; z-index: 70; overflow-y: auto; /* centred by margins, so a tall card scrolls instead of losing its top */
+  padding: calc(24px + var(--sa-t)) calc(24px + var(--sa-r)) calc(24px + var(--sa-b)) calc(24px + var(--sa-l));
+  background: radial-gradient(ellipse at 50% 35%, #3d2518 0%, #1c110b 60%, #0d0806 100%); color: var(--text); font-family: var(--sans); text-align: center; }
+@media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 600px) {
+  html:not(.phone-ok) #phone { display: grid; }
+  html:not(.phone-ok) #loader, html:not(.phone-ok) #rotate { display: none; }
+}
+#phone .rt-inner { margin: auto; }
+@media (orientation: landscape) { #phone .rt-inner { max-width: 460px; } }
+.ph-icon { width: 92px; height: 92px; color: var(--gold); }
+#phone h2 { font-family: var(--serif); font-weight: 500; font-size: 26px; letter-spacing: 0.02em; margin: 14px 0 8px; }
+#phone p { margin: 0 0 22px; color: var(--muted); font-size: 15px; line-height: 1.5; }
+#phone button { display: block; width: 100%; padding: 12px 18px; margin-top: 10px; border-radius: 999px; font-size: 15px; cursor: pointer; overflow-wrap: anywhere; }
+#phone .ph-share { border: 0; color: #fff; background: linear-gradient(135deg, rgba(200, 71, 42, 0.9), rgba(240, 164, 58, 0.9)); }
+#phone .ph-try { border: 0; background: none; color: var(--muted); font-size: 13.5px; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-height: 420px) { .ph-icon { width: 56px; height: 56px; } #phone h2 { margin-top: 6px; font-size: 22px; } #phone p { margin-bottom: 12px; } }
+
 /* ---- the signature in the sky (easter egg: src/modes/easterEgg.js) */
 #ui { transition: opacity 0.6s; }
 #ui.egg-off { opacity: 0; }

@@ -36,7 +36,7 @@ import { Water } from './world/water.js';
 import { Lighting } from './world/lighting.js';
 import { CloudField } from './world/cloudField.js';
 import { finishShader, DynamicResolution } from './core/post.js';
-import { setupOrientation } from './ui/orientation.js';
+import { setupOrientation, phoneGate } from './ui/orientation.js';
 
 const BASE = import.meta.env.BASE_URL;
 setupOrientation(); // the "turn your phone sideways" card's buttons, before anything slow
@@ -319,7 +319,8 @@ function supportsClipControl() {
   } catch { return false; }
 }
 
-init().catch((e) => {
+// on a phone, nothing heavy loads until the visitor chooses to try it anyway (see ui/orientation.js)
+phoneGate().then(init).catch((e) => {
   console.error(e);
   loaderMsg.textContent = 'Something went wrong: ' + e.message;
   loaderPct.hidden = true;

@@ -221,6 +221,20 @@
         <p class="loader-status"><span class="loader-msg">Waking the valley…</span><b class="loader-pct">0%</b></p>
       </div>
     </div>
+    <!-- Phones: for now, open it on a computer. Shown by CSS alone (styles.css, #phone); src/ui/orientation.js wires
+         the buttons, and the city only loads on a phone after "Try it anyway". -->
+    <div id="phone" role="dialog" aria-modal="true" aria-labelledby="phone-title">
+      <div class="rt-inner">
+        <svg class="ph-icon" viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="8" y="12" width="48" height="31" rx="3" fill="none" stroke="currentColor" stroke-width="2.4" />
+          <path d="M3 49h58l-3.5 4.5h-51Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" />
+        </svg>
+        <h2 id="phone-title">Best on a computer</h2>
+        <p>Srinagar · Live is a full 3D city that needs a laptop or desktop for now. Open this page on a computer to explore it. A phone version is on its way.</p>
+        <button type="button" class="ph-share">Send yourself the link</button>
+        <button type="button" class="ph-try">Try it anyway</button>
+      </div>
+    </div>
     <!-- Phones held upright: ask for landscape. Shown by CSS alone (styles.css, #rotate), so it is up from the first paint;
          src/ui/orientation.js wires the buttons. The city keeps loading underneath. -->
     <div id="rotate" role="dialog" aria-modal="true" aria-labelledby="rotate-title">
