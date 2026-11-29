@@ -401,8 +401,12 @@ export async function setupUI(app) {
   // Its code loads only then, and a failure there is logged and goes no further.
   let typed = '';
   const signature = () => import('../modes/easterEgg.js')
-    .then(({ SkySignature }) => { app.egg ||= new SkySignature(app, root); app.egg.start(); })
+    .then(({ SkySignature }) => { app.skySignature ||= new SkySignature(app, root); app.egg = app.skySignature; app.egg.start(); })
     .catch((e) => console.error('[signature] failed', e));
+  // easter egg: the maker and his mum taking a selfie in Nishat Bagh (its own chunk, loaded after the UI)
+  import('../modes/nishatSelfie.js')
+    .then(({ installNishatSelfie }) => { app.nishatSelfie = installNishatSelfie(app, root); })
+    .catch((e) => console.error('[nishat selfie] failed', e));
   window.addEventListener('keydown', (e) => {
     if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey || e.key?.length !== 1) return;
     typed = (typed + e.key.toLowerCase()).slice(-CREATOR.secret.length);
@@ -456,6 +460,7 @@ export async function setupUI(app) {
         if (op !== L.op) { L.el.style.opacity = op; L.op = op; }
       }
     } else labels.forEach((L) => { if (L.shown) { L.el.style.display = 'none'; L.shown = false; } });
+    app.nishatSelfie?.tick(dt);
     // compass
     const dir = new THREE.Vector3(); app.camera.getWorldDirection(dir);
     compass.firstElementChild.style.transform = `rotate(${(Math.atan2(dir.x, -dir.z) * -180) / Math.PI}deg)`;

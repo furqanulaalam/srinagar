@@ -36,7 +36,12 @@ const NISHAT = {
   fit: { min: 24, max: 40, minDrop: 1.2, weights: [1, 1, 1.3, 1.1, 1.1, 1, 1, 1.2, 1, 1, 1.35] },
   channel: { w: 3.6, from: -287, to: 177 },
   gaps: [[-287, 1.2, 9]],
+  selfie: { u: 236, v: -43 }, // on the zenana lawn, left of the axis looking uphill (see SELFIE_SPOT)
 };
+/** where the selfie in Nishat Bagh (an easter egg, src/modes/nishatSelfie.js) is taken, in world space once the
+ *  garden is built: the lawn's surface point, and the direction up the garden towards the Zabarwan. Stays empty
+ *  if the garden didn't build. */
+export const SELFIE_SPOT = { pos: null, uphill: null };
 const SHALIMAR = {
   id: 'shalimar', lat: 34.1496, lon: 74.873, brg: 55.4, axis: -2.5, wallH: 3.4,
   outline: [[-314.1, -103.5], [-224.8, -104.5], [-223.8, -129.4], [277, -122.6], [275.4, 124.9], [-228.9, 118.3], [-229.8, 89.6], [-304.9, 89.4], [-314.4, 83.7]],
@@ -586,12 +591,23 @@ function buildNishat(ctx) {
   }
   for (let k = 6; k < top; k++) for (const s of [-1, 1]) if (rnd() < 0.7) tree('chinar', (T[k].a + T[k].b) / 2 + (rnd() - 0.5) * 10, A + s * (15 + rnd() * 4), 0.55 + rnd() * 0.2);
   for (let u = -280; u < 275; u += 22) for (const s of [-1, 1]) if (rnd() < 0.85) tree('chinar', u + rnd() * 4, s * (NISHAT.v[1] - 10), 0.9 + rnd() * 0.25);
+  const M0 = NISHAT.selfie;
   for (let i = 0; i < 130; i++) {
     const u = -240 + rnd() * 515, side = rnd() < 0.5 ? -1 : 1, v = A + side * (KH + 14 + rnd() * (NISHAT.v[1] - KH - 26));
     const wooded = u > 86 ? 0.95 : u > -30 ? 0.55 : 0.3;
     if (rnd() > wooded) continue;
     if (u > 170 && u < 215 && Math.abs(v - A) < 30) continue;
+    if (Math.hypot(u - M0.u + 2, v - M0.v) < 10) continue; // a clear patch of lawn for the selfie (below)
     tree('chinar', u, v, 0.85 + rnd() * 0.35);
+  }
+  // the spot on the zenana lawn where a selfie was taken (an easter egg: src/modes/nishatSelfie.js): a chinar
+  // behind it and a young cypress beside, as in the picture, with the Zabarwan rising over the back wall
+  tree('chinar', M0.u + 12, M0.v + 4, 1.05);
+  tree('cypress', M0.u + 4.5, M0.v - 4, 0.32);
+  {
+    const [x, z] = G.F.W(M0.u, M0.v), [x1, z1] = G.F.W(M0.u + 1, M0.v);
+    SELFIE_SPOT.pos = new THREE.Vector3(x, levels[top], z);
+    SELFIE_SPOT.uphill = new THREE.Vector3(x1 - x, 0, z1 - z).normalize();
   }
   return G;
 }
