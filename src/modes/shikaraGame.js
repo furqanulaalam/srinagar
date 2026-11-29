@@ -11,6 +11,7 @@ import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js'
 import { mat } from '../world/materials.js';
 import { toWorld, mulberry32 } from '../core/geo.js';
 import { capsuleContact } from '../world/waterNav.js';
+import { shikaraGeometries, shikaraMaterials, strokePose, oarMatrix, manMatrix, sheerY } from '../world/shikaraModel.js';
 
 const LS = 'srinagar-sim-shikara-v1';
 const LANTERNS = 28;
@@ -82,25 +83,35 @@ export class ShikaraGame {
   }
 
   buildBoat() {
-    const g = this.app.boats.shikaraGeometry();
+    // the same boat as the Dal's others, in your own colours: crimson canopy, gold curtains, "Dil Bahar"
+    const geo = shikaraGeometries().near, mats = shikaraMaterials({ fabric: '#8e1b2c', drapes: '#d6ab55' });
     const grp = new THREE.Group();
-    const wood = mat({ color: '#6b4428', roughness: 0.5 });
-    grp.add(new THREE.Mesh(g.hull, wood), new THREE.Mesh(g.posts, wood));
-    grp.add(new THREE.Mesh(g.canopy, mat({ color: '#c2185b', roughness: 0.8 })));
-    grp.add(new THREE.Mesh(g.cushion, mat({ color: '#f9a825', roughness: 0.9 })));
-    grp.add(new THREE.Mesh(g.man, mat({ color: '#3e4a5c', roughness: 0.95 })));
-    this.paddle = new THREE.Mesh(g.paddle, wood);
+    for (const k of ['wood', 'fabric', 'drapes', 'seat', 'trim', 'plate', 'man']) {
+      const g = geo[k].clone();
+      if (k === 'seat' || k === 'plate') g.setAttribute('aVar', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); // row 0
+      const mesh = new THREE.Mesh(g, mats[k]);
+      if (k === 'man') this.man = mesh;
+      grp.add(mesh);
+    }
+    this.paddle = new THREE.Mesh(geo.oar, mats.oar);
+    this.paddle.matrixAutoUpdate = false;
+    this.man.matrixAutoUpdate = false;
     grp.add(this.paddle);
     // kahwa samovar (visible when carrying an order)
     this.samovar = new THREE.Mesh(BufferGeometryUtils.mergeGeometries([new THREE.CylinderGeometry(0.18, 0.22, 0.45, 10).translate(0, 0.25, 0), new THREE.SphereGeometry(0.12, 8, 6).translate(0, 0.55, 0)]), mat({ color: '#c58b3a', metalness: 0.9, roughness: 0.3 }));
-    this.samovar.position.set(1.4, 0.55, 0);
+    this.samovar.position.set(1.0, 0.25, 0.15); // on the mattress, at the passengers' feet
     this.samovar.visible = false;
     grp.add(this.samovar);
     // a hurricane lamp by the boatman at the stern (where the chase camera can see it), lit after dark so you
     // can find your own boat
     this.lampMat = mat({ color: '#ffd28a', emissive: '#ffb347', emissiveIntensity: 0, roughness: 0.5 });
-    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.26, 8), this.lampMat);
-    lamp.position.set(-3.7, 1.0, 0.25);
+    const lamp = new THREE.Mesh(BufferGeometryUtils.mergeGeometries([
+      new THREE.CylinderGeometry(0.075, 0.085, 0.2, 10).translate(0, 0.13, 0), // the glass
+      new THREE.CylinderGeometry(0.095, 0.1, 0.03, 10).translate(0, 0.015, 0),
+      new THREE.ConeGeometry(0.08, 0.06, 10).translate(0, 0.26, 0),
+      new THREE.TorusGeometry(0.06, 0.008, 4, 12, Math.PI).translate(0, 0.3, 0),
+    ]), this.lampMat);
+    lamp.position.set(-3.55, sheerY(-3.55) - 0.01, -0.2); // on the stern deck, beside the boatman
     grp.add(lamp);
     grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     return grp;
@@ -521,9 +532,12 @@ export class ShikaraGame {
     this.pos.y = wl - 0.05 + Math.sin(this.t * 1.4) * 0.03;
     this.boat.position.copy(this.pos);
     this.boat.rotation.set(Math.sin(this.t * 1.1) * 0.02, -this.heading, -this.yawRate * 0.06 + Math.sin(this.t * 0.9) * 0.01, 'YXZ');
-    // paddle animation
-    this.paddleT = (this.paddleT ?? 1) + dt * 2.2;
-    this.paddle.rotation.z = Math.sin(Math.min(this.paddleT, 1) * Math.PI) * 0.6;
+    // paddle animation: one full stroke per tap (pull aft, lift, swing forward), then the blade rests in the
+    // water as a rudder until the next
+    this.paddleT = (this.paddleT ?? 9) + dt * 1.6;
+    const pose = this.paddleT < 1 ? strokePose(this.paddleT) : strokePose(0, Math.max(0, 1 - (this.paddleT - 1) * 1.5));
+    oarMatrix(pose.sweep, pose.lift, this.paddle.matrix);
+    manMatrix(pose.sweep, this.man.matrix);
     this.updateCamera(dt, cam, T);
     this.focus.copy(this.pos);
 

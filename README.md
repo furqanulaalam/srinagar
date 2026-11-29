@@ -61,7 +61,7 @@ src/astro/                 sun/moon/sidereal time, terrain-horizon sunrise
 src/weather/               Open-Meteo client, weather state (live → forecast → climate normals → playground)
 src/world/                 terrain (+ baked AO), terrain shadows, sky, clouds (+ cloud field), water, lighting,
                            seasons, buildings, vegetation, landmarks (kit, extra places, Mughal gardens, Boulevard ghats, Sheikh Bagh schools, Hazratbal, Jamia Masjid, Shankaracharya, the Jhelum riverfront), Foreshore Road, fountains, ambience
-                           (leaves, smoke, fireflies), boats, birds, precipitation, night lights, mergeStatic
+                           (leaves, smoke, fireflies), boats (+ the shikara model, with a coarse stand-in past 150 m), birds, precipitation, night lights, mergeStatic
 src/core/post.js           finishing pass (tone map, CAS sharpen, grade) and the dynamic-resolution controller
 src/modes/                 explore, eagle, shikara game, guided tour
 src/ui/                    HUD, playground, labels, cards;  src/audio/ procedural soundscape

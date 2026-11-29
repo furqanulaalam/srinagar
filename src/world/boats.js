@@ -7,6 +7,7 @@ import { U } from '../core/uniforms.js';
 import { mulberry32, toWorld } from '../core/geo.js';
 import { LOTUS, inLotus } from './landmarks/dal.js';
 import { capsuleContact } from './waterNav.js';
+import { shikaraGeometries, shikaraMaterials, strokePose, oarMatrix, manMatrix, CANOPY_COLOURS, DRAPE_COLOURS, SEAT_VARIANTS, SHIKARA_NAMES } from './shikaraModel.js';
 
 export const HOUSEBOAT_NAMES = [
   'New Golden Chinar', 'Young Beauty Star', 'Kashmir Rose', 'Lalla Rookh', 'Mughal Palace', 'Heaven on Earth', 'Shahi Shikara', 'Neelam Deluxe',
@@ -239,52 +240,38 @@ export class Boats {
   }
 
   // ---------------------------------------------------------------- shikaras
-  shikaraGeometry() {
-    const hull = new THREE.BoxGeometry(8.4, 0.55, 1.35, 24, 1, 2);
-    const p = hull.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-      const t = Math.abs(x) / 4.2;
-      p.setZ(i, z * Math.max(0.05, 1 - Math.pow(t, 3.2)));
-      if (y > 0) p.setY(i, y + Math.pow(t, 4) * 1.1);
-      else p.setY(i, y + Math.pow(t, 2) * 0.25);
-    }
-    hull.computeVertexNormals();
-    hull.translate(0, 0.05, 0);
-    const posts = BufferGeometryUtils.mergeGeometries([[-1.6, 0.55], [-1.6, -0.55], [1.6, 0.55], [1.6, -0.55]].map(([x, z]) => new THREE.CylinderGeometry(0.04, 0.04, 1.5, 5).translate(x, 1.05, z)));
-    const canopy = BufferGeometryUtils.mergeGeometries([
-      new THREE.BoxGeometry(3.6, 0.1, 1.45).translate(0, 1.85, 0),
-      new THREE.BoxGeometry(3.6, 0.35, 0.03).translate(0, 1.65, 0.72),
-      new THREE.BoxGeometry(3.6, 0.35, 0.03).translate(0, 1.65, -0.72),
-      new THREE.BoxGeometry(0.03, 0.35, 1.45).translate(1.8, 1.65, 0),
-      new THREE.BoxGeometry(0.03, 0.35, 1.45).translate(-1.8, 1.65, 0),
-    ]);
-    const cushion = BufferGeometryUtils.mergeGeometries([new THREE.BoxGeometry(2.6, 0.25, 1.0).translate(0, 0.45, 0), new THREE.BoxGeometry(0.3, 0.7, 1.0).translate(-1.25, 0.7, 0)]);
-    const man = BufferGeometryUtils.mergeGeometries([
-      new THREE.CylinderGeometry(0.2, 0.32, 1.1, 8).translate(-3.0, 0.95, 0), // pheran
-      new THREE.SphereGeometry(0.15, 8, 6).translate(-3.0, 1.65, 0),
-    ]);
-    const paddle = BufferGeometryUtils.mergeGeometries([
-      new THREE.CylinderGeometry(0.025, 0.025, 2.0, 4).rotateZ(0.5).translate(-2.7, 0.7, 0.32),
-      new THREE.SphereGeometry(0.22, 8, 6).scale(1.2, 0.06, 1).rotateX(Math.PI / 2).rotateZ(0.5).translate(-2.25, -0.15, 0.36), // heart-shaped blade
-    ]);
-    return { hull, posts, canopy, cushion, man, paddle };
-  }
-
   buildShikaras() {
     const { terrain } = this.app;
     const rnd = this.rnd;
-    const g = this.shikaraGeometry();
     const moorSpots = (this.extras.ghats || []).flatMap((g) => g.moor.filter((m) => terrain.isWater(m.x, m.z)).map((m) => ({ ...m, heading: m.heading ?? Math.atan2(Math.cos(g.ry), Math.sin(g.ry)) })));
     const NM = this.app.quality.name === 'low' ? 30 : 55;
     const N = NM + moorSpots.length;
-    const wood = mat({ color: '#5a3a24', roughness: 0.55 });
-    const canopyM = mat({ color: '#ffffff', roughness: 0.85 });
-    const cushionM = mat({ color: '#9b1d2a', roughness: 0.9 });
-    const manM = mat({ color: '#5e564c', roughness: 0.95 });
-    this.shParts = { hull: partMesh(g.hull, wood, N), posts: partMesh(g.posts, wood, N), canopy: partMesh(g.canopy, canopyM, N), cushion: partMesh(g.cushion, cushionM, N), man: partMesh(g.man, manM, N), paddle: partMesh(g.paddle, wood, N) };
-    for (const k in this.shParts) this.group.add(this.shParts[k]);
-    const canopyCols = ['#d81b60', '#ff8f00', '#00897b', '#3949ab', '#c62828', '#7cb342', '#8e24aa', '#f4511e', '#fdd835'].map((c) => new THREE.Color(c));
+    // every part twice: full detail near the camera, a coarse stand-in further off; each frame the boats are
+    // packed into whichever set their distance calls for
+    const geo = shikaraGeometries(), mats = shikaraMaterials();
+    this.shParts = {};
+    this.shSets = { near: {}, far: {} };
+    for (const set of ['near', 'far']) for (const k in geo[set]) {
+      const g = geo[set][k].clone();
+      if (k === 'seat' || k === 'plate') g.setAttribute('aVar', new THREE.InstancedBufferAttribute(new Float32Array(N), 1));
+      const m = partMesh(g, mats[k], N);
+      if (k === 'plate' || k === 'trim') m.castShadow = false;
+      if (k === 'wood' || k === 'fabric' || k === 'drapes') m.setColorAt(0, new THREE.Color(1, 1, 1)); // per-instance tint from the first frame
+      this.shSets[set][k] = m;
+      this.shParts[set === 'near' ? k : k + 'Far'] = m;
+      this.group.add(m);
+    }
+    const canopyCols = CANOPY_COLOURS.map((c) => new THREE.Color(c)), drapeCols = DRAPE_COLOURS.map((c) => new THREE.Color(c));
+    const look = (i, moored) => {
+      const canopy = canopyCols[(i * 7 + Math.floor(rnd() * 3)) % canopyCols.length];
+      // curtains in cream or gold, now and then the canopy's own colour
+      const drape = rnd() < 0.25 ? canopy.clone().multiplyScalar(1.15) : drapeCols[Math.floor(rnd() * drapeCols.length)];
+      return {
+        canopy, drape, wood: new THREE.Color(1, 1, 1).multiplyScalar(0.82 + rnd() * 0.3),
+        seat: Math.floor(rnd() * SEAT_VARIANTS), name: Math.floor(rnd() * SHIKARA_NAMES.length),
+        crew: !moored || rnd() < 0.4, // at the ghats most boatmen are ashore, touting for a fare
+      };
+    };
     const dalC = toWorld(34.105, 74.855);
     // the dawn vegetable market: open water in Lokut Dal, north of Nehru Park (the old spot, 34.1018 74.8452,
     // fell on the floating-garden land, where no boat could get to it)
@@ -292,9 +279,7 @@ export class Boats {
     for (let i = 0; i < N; i++) {
       if (i >= NM) {
         const m = moorSpots[i - NM];
-        this.shikaras.push({ x: m.x, z: m.z, heading: m.heading, speed: 0, cruise: 0, target: null, wait: 0, phase: rnd() * 6.28, vendor: null, marketer: false, moored: true });
-        this.shParts.canopy.setColorAt(i, canopyCols[(i * 5) % canopyCols.length]);
-        this.shParts.cushion.setColorAt(i, new THREE.Color(['#9b1d2a', '#7a1f5a', '#b5651d', '#2e5a88'][i % 4]));
+        this.shikaras.push({ x: m.x, z: m.z, heading: m.heading, speed: 0, cruise: 0, target: null, wait: 0, phase: rnd() * 6.28, vendor: null, marketer: false, moored: true, look: look(i, true) });
         continue;
       }
       let x, z;
@@ -302,10 +287,8 @@ export class Boats {
         x = dalC.x + (rnd() - 0.5) * 5000; z = dalC.z + (rnd() - 0.5) * 6000;
         if (terrain.isWater(x, z) && terrain.isWater(x + 6, z) && terrain.isWater(x - 6, z)) break;
       }
-      const s = { x, z, heading: rnd() * 6.28, speed: 0, cruise: 1.1 + rnd() * 0.9, target: null, wait: rnd() * 10, phase: rnd() * 6.28, vendor: i < 14 ? (i % 2 ? 'flowers' : 'kahwa') : null, marketer: i >= 14 && i < 30 };
+      const s = { x, z, heading: rnd() * 6.28, speed: 0, cruise: 1.1 + rnd() * 0.9, target: null, wait: rnd() * 10, phase: rnd() * 6.28, vendor: i < 14 ? (i % 2 ? 'flowers' : 'kahwa') : null, marketer: i >= 14 && i < 30, look: look(i, false) };
       this.shikaras.push(s);
-      this.shParts.canopy.setColorAt(i, canopyCols[i % canopyCols.length]);
-      this.shParts.cushion.setColorAt(i, new THREE.Color(['#9b1d2a', '#7a1f5a', '#b5651d', '#2e5a88'][i % 4]));
     }
     console.info('[boats] shikaras', NM, '+ moored at ghats', moorSpots.length);
   }
@@ -375,7 +358,9 @@ export class Boats {
     const marketTime = hourIST >= 4.75 && hourIST < 7.75; // Dal's floating vegetable market gathers at first light
     const night = hourIST >= 21.5 || hourIST < 5;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
-    const hide = new THREE.Matrix4().makeScale(0, 0, 0);
+    const mm = this._mm || (this._mm = new THREE.Matrix4()), ml = this._ml || (this._ml = new THREE.Matrix4());
+    const cam = this.app.camera.position, NEAR2 = 150 * 150;
+    let nNear = 0, nFar = 0, crewNear = 0, crewFar = 0;
     const speedScale = Math.min(this.app.clock.live ? 1 : this.app.clock.speed, 30);
     const pl = this.player; // the player's shikara, while the game is on: give way to it
     this.separateShikaras();
@@ -426,15 +411,42 @@ export class Boats {
           }
         }
       } else s.speed *= 0.95;
-      // paddle stroke rhythm makes the boat surge slightly
-      const stroke = Math.sin(t * 2.2 + s.phase);
+      if (s.hidden) return;
+      // the boatman's stroke: the paddle sweeps aft and swings back, the boat surging a little with each pull
+      const row = Math.min(1, s.speed / 1.1);
+      s.stroke = ((s.stroke ?? s.phase) + dt * 0.42 * Math.min(speedScale, 3) * (0.3 + 0.7 * row)) % 1;
+      const pose = strokePose(s.stroke, row);
       const y = this.waterLevelAt(s.x, s.z) - 0.05 + Math.sin(t * 1.3 + s.phase) * 0.03;
-      e.set(Math.sin(t * 1.1 + s.phase) * 0.02, -s.heading, Math.sin(t * 0.9 + s.phase) * 0.01 + stroke * 0.005 * Math.min(s.speed, 1));
+      e.set(Math.sin(t * 1.1 + s.phase) * 0.02, -s.heading, Math.sin(t * 0.9 + s.phase) * 0.01 - pose.sweep * 0.012 * row);
       q.setFromEuler(e);
       m.compose(p.set(s.x, y, s.z), q, one);
-      for (const k in this.shParts) this.shParts[k].setMatrixAt(i, s.hidden ? hide : m);
+      const dx = s.x - cam.x, dy = y - cam.y, dz = s.z - cam.z;
+      const near = dx * dx + dy * dy + dz * dz < NEAR2;
+      const set = near ? this.shSets.near : this.shSets.far, slot = near ? nNear++ : nFar++;
+      const L = s.look;
+      set.wood.setMatrixAt(slot, m); set.wood.setColorAt(slot, L.wood);
+      set.fabric.setMatrixAt(slot, m); set.fabric.setColorAt(slot, L.canopy);
+      set.seat.setMatrixAt(slot, m); set.seat.geometry.attributes.aVar.array[slot] = L.seat;
+      if (near) {
+        set.drapes.setMatrixAt(slot, m); set.drapes.setColorAt(slot, L.drape);
+        set.trim.setMatrixAt(slot, m);
+        set.plate.setMatrixAt(slot, m); set.plate.geometry.attributes.aVar.array[slot] = L.name;
+      }
+      if (L.crew) {
+        const c = near ? crewNear++ : crewFar++;
+        set.man.setMatrixAt(c, mm.multiplyMatrices(m, manMatrix(pose.sweep, ml)));
+        if (near) set.oar.setMatrixAt(c, mm.multiplyMatrices(m, oarMatrix(pose.sweep, pose.lift, ml)));
+      }
     });
-    for (const k in this.shParts) this.shParts[k].instanceMatrix.needsUpdate = true;
+    for (const [set, n, crew] of [[this.shSets.near, nNear, crewNear], [this.shSets.far, nFar, crewFar]]) {
+      for (const k in set) {
+        const im = set[k];
+        im.count = k === 'man' || k === 'oar' ? crew : n;
+        im.instanceMatrix.needsUpdate = true;
+        if (im.instanceColor) im.instanceColor.needsUpdate = true;
+        if (im.geometry.attributes.aVar) im.geometry.attributes.aVar.needsUpdate = true;
+      }
+    }
   }
 
   // ---------------------------------------------------------------- winter waterfowl (coots, mallards)
